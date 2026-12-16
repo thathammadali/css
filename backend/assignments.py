@@ -63,10 +63,7 @@ def list_assignments(
             .first()
         )
         if registered is None:
-            raise HTTPException(
-                status_code=403,
-                detail="You must have a confirmed registration to view assignments.",
-            )
+            raise HTTPException(status_code=404, detail="Session not found")
 
     return db.query(models.Assignment).filter(models.Assignment.session_id == session_id).all()
 
@@ -153,10 +150,10 @@ def download_submission(
         .filter(models.AssignmentSubmission.id == submission_id)
         .first()
     )
-    if submission is None:
+    if submission is None or (
+        user.role.name not in ("admin", "super_admin") and submission.user_id != user.id
+    ):
         raise HTTPException(status_code=404, detail="Submission not found")
-    if user.role.name not in ("admin", "super_admin") and submission.user_id != user.id:
-        raise HTTPException(status_code=403, detail="You do not have permission to view this submission.")
     if not os.path.exists(submission.file_path):
         raise HTTPException(status_code=404, detail="Submission file is missing on the server.")
     return FileResponse(submission.file_path)

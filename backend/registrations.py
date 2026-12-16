@@ -116,7 +116,7 @@ def get_registration(
     if registration is None:
         raise HTTPException(status_code=404, detail="Registration not found.")
     if registration.user_id != user.id and user.role.name not in ("admin", "super_admin"):
-        raise HTTPException(status_code=403, detail="You do not have permission to view this.")
+        raise HTTPException(status_code=404, detail="Registration not found.")
     return to_registration_out(registration)
 
 

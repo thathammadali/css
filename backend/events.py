@@ -29,6 +29,20 @@ def _is_admin(user: User | None) -> bool:
     return user is not None and user.role.name in ("admin", "super_admin")
 
 
+def can_view_event(db: Session, event: Event, user: User | None) -> bool:
+    if event.status == "PUBLISHED" or _is_admin(user):
+        return True
+    if user is None or event.status == "DRAFT":
+        return False
+    return (
+        db.query(Registration.id)
+        .join(EventSession, Registration.session_id == EventSession.id)
+        .filter(EventSession.event_id == event.id, Registration.user_id == user.id)
+        .first()
+        is not None
+    )
+
+
 def _links_payload(links, legacy):
     """Returns (links_json, primary_url). meeting_links wins over the legacy single field."""
     if links is not None:
@@ -76,7 +90,7 @@ def list_events(
     pkt = timezone(timedelta(hours=5))
     query = db.query(Event)
     if not _is_admin(user):
-        query = query.filter(Event.status.notin_(("DRAFT", "FINISHED")))
+        query = query.filter(Event.status == "PUBLISHED")
     if category:
         query = query.filter(Event.category == category)
     if location_type:
@@ -105,7 +119,7 @@ def get_event(
     user: User | None = Depends(get_current_user_optional),
 ):
     event = db.get(Event, event_id)
-    if event is None or (event.status == "DRAFT" and not _is_admin(user)):
+    if event is None or not can_view_event(db, event, user):
         raise HTTPException(status_code=404, detail="Event not found.")
     return event
 
@@ -190,7 +204,7 @@ def list_sessions(
     user: User | None = Depends(get_current_user_optional),
 ):
     event = db.get(Event, event_id)
-    if event is None or (event.status == "DRAFT" and not _is_admin(user)):
+    if event is None or not can_view_event(db, event, user):
         raise HTTPException(status_code=404, detail="Event not found.")
     sessions = (
         db.query(EventSession)
@@ -215,6 +229,9 @@ def list_sessions(
         if not admin and s.id not in confirmed_ids:
             out.meeting_link = None
             out.meeting_links = [link for link in out.meeting_links if link.public]
+        if user is None:
+            for field in PAYMENT_FIELDS:
+                setattr(out, field, None)
         result.append(out)
     return result
 
