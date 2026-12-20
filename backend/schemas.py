@@ -7,6 +7,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator, model_validato
 
 
 LocationType = Literal["on_campus", "virtual", "hybrid"]
+EventMode = Literal["standalone", "multi_session"]
 ROLL_NUMBER_PATTERN = r"^[0-9]{3,15}$"
 
 
@@ -203,6 +204,7 @@ class EventOut(BaseModel):
     category_id: int | None = None
     organizer: str | None
     status: str
+    mode: EventMode = "multi_session"
     has_form: bool = False
     form_version: int = 0
     location_type: str | None = None
@@ -265,6 +267,11 @@ class SessionCreate(PaymentDetailsMixin):
         if v and not v.startswith(("http://", "https://")):
             raise ValueError("Meeting link must start with http:// or https://")
         return v
+
+
+class StandaloneEventCreate(BaseModel):
+    event: EventCreate
+    session: SessionCreate
 
 
 class SessionOut(BaseModel):

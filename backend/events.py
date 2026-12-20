@@ -21,11 +21,13 @@ from models import (
 )
 from schemas import (
     EventCreate,
+    EventMode,
     EventOut,
     EventUpdate,
     SessionCreate,
     SessionOut,
     SessionUpdate,
+    StandaloneEventCreate,
     check_payment_details,
 )
 
@@ -90,14 +92,9 @@ def _links_payload(links, legacy):
     return None, None
 
 
-@router.post("", response_model=EventOut, status_code=status.HTTP_201_CREATED)
-def create_event(
-    data: EventCreate,
-    db: Session = Depends(get_db),
-    user: User = Depends(require_roles("admin", "super_admin")),
-):
+def _build_event(db: Session, data: EventCreate, user: User, mode: str) -> Event:
     category = _resolve_category(db, data.category, data.category_id)
-    event = Event(
+    return Event(
         title=data.title,
         description=data.description,
         category=category.name if category else None,
@@ -109,9 +106,61 @@ def create_event(
         location_type=data.location_type,
         created_by=user.id,
         status="DRAFT",
+        mode=mode,
     )
+
+
+def _build_session(db: Session, data: SessionCreate) -> EventSession:
+    """Validates a session payload and returns an unattached EventSession (the caller sets the event)."""
+    if data.ends_at <= data.starts_at:
+        raise HTTPException(status_code=400, detail="Session end time must be after the start time.")
+    links, primary = _links_payload(data.meeting_links, data.meeting_link)
+    payment = _payment_fields(data.fee_amount, data.payment_method, data.account_title, data.account_number, data.payment_instructions)
+    _check_session_type(db, data.session_type_id)
+    return EventSession(
+        session_type_id=data.session_type_id,
+        title=data.title,
+        starts_at=data.starts_at,
+        ends_at=data.ends_at,
+        timezone=data.timezone,
+        location=data.location,
+        capacity=data.capacity,
+        meeting_link=primary,
+        meeting_links=links,
+        speaker=data.speaker,
+        fee_amount=data.fee_amount,
+        **payment,
+    )
+
+
+@router.post("", response_model=EventOut, status_code=status.HTTP_201_CREATED)
+def create_event(
+    data: EventCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("admin", "super_admin")),
+):
+    event = _build_event(db, data, user, "multi_session")
     db.add(event)
     db.commit()
+    db.refresh(event)
+    return _event_out(event, user)
+
+
+@router.post("/standalone", response_model=EventOut, status_code=status.HTTP_201_CREATED)
+def create_standalone_event(
+    data: StandaloneEventCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("admin", "super_admin")),
+):
+    """Creates an event and its single session in one transaction. Everything is validated before anything is written."""
+    event = _build_event(db, data.event, user, "standalone")
+    event.sessions.append(_build_session(db, data.session))
+    try:
+        db.add(event)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     db.refresh(event)
     return _event_out(event, user)
 
@@ -121,6 +170,7 @@ def list_events(
     category: str | None = None,
     category_id: int | None = None,
     location_type: str | None = None,
+    mode: EventMode | None = None,
     is_free: bool | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
@@ -135,6 +185,8 @@ def list_events(
         query = query.filter(Event.category_id == category_id)
     if category and category.strip():
         query = query.filter(Event.category_ref.has(func.lower(EventCategory.name) == category.strip().lower()))
+    if mode:
+        query = query.filter(Event.mode == mode)
     if location_type:
         query = query.filter(Event.location_type == location_type)
     if is_free is True:
@@ -215,26 +267,10 @@ def create_session(
     event = db.get(Event, event_id)
     if event is None:
         raise HTTPException(status_code=404, detail="Event not found.")
-    if data.ends_at <= data.starts_at:
-        raise HTTPException(status_code=400, detail="Session end time must be after the start time.")
-    links, primary = _links_payload(data.meeting_links, data.meeting_link)
-    payment = _payment_fields(data.fee_amount, data.payment_method, data.account_title, data.account_number, data.payment_instructions)
-    _check_session_type(db, data.session_type_id)
-    new_session = EventSession(
-        event_id=event_id,
-        session_type_id=data.session_type_id,
-        title=data.title,
-        starts_at=data.starts_at,
-        ends_at=data.ends_at,
-        timezone=data.timezone,
-        location=data.location,
-        capacity=data.capacity,
-        meeting_link=primary,
-        meeting_links=links,
-        speaker=data.speaker,
-        fee_amount=data.fee_amount,
-        **payment,
-    )
+    if event.mode == "standalone":
+        raise HTTPException(status_code=409, detail="Standalone events have exactly one session")
+    new_session = _build_session(db, data)
+    new_session.event_id = event_id
     db.add(new_session)
     db.commit()
     db.refresh(new_session)
@@ -424,6 +460,8 @@ def delete_session(
     event_session = db.get(EventSession, session_id)
     if event_session is None:
         raise HTTPException(status_code=404, detail="Session not found.")
+    if event_session.event.mode == "standalone":
+        raise HTTPException(status_code=409, detail="Standalone events have exactly one session. Delete the event instead.")
     if db.scalar(select(func.count(Registration.id)).where(Registration.session_id == session_id)):
         raise HTTPException(status_code=409, detail=HAS_REGISTRATIONS)
     try:

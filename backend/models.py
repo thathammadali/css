@@ -64,6 +64,7 @@ class Event(Base):
     category_id = Column(Integer, ForeignKey("event_categories.id"), nullable=True)
     organizer = Column(String)
     status = Column(String, nullable=False, default="DRAFT")  # DRAFT, PUBLISHED, UPCOMING, ...
+    mode = Column(String, nullable=False, default="multi_session", server_default="multi_session")  # standalone | multi_session
     form_schema = Column(JSON(none_as_null=True), nullable=True)
     form_version = Column(Integer, nullable=False, default=0, server_default="0")
     location_type = Column(String, nullable=True)  # on_campus, virtual, hybrid

@@ -152,11 +152,15 @@ def main() -> int:
             code = client.get(path).status_code
             check(f"no token GET {path} -> 401", code == 401, str(code))
 
+        code = client.post("/events/standalone", json={}).status_code
+        check("no token POST /events/standalone -> 401", code == 401, str(code))
+
         events = client.get("/events", headers=admin).json()
         event_id = events[0]["id"] if events else None
         student_attempts = [
             ("GET", "/users", None),
             ("POST", "/events", {}),
+            ("POST", "/events/standalone", {}),
             ("PATCH", "/registrations/1/attendance", {"attended": True}),
         ]
         if event_id is not None:
