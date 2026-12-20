@@ -144,15 +144,55 @@ class PaymentDetailsMixin(BaseModel):
         return _clean_account_number(v)
 
 
+DEFAULT_ORGANIZER = "Computer Science Society"
+
+
+def _trim_organizer(v):
+    if v is None:
+        raise ValueError("Hosting society cannot be empty.")
+    return _clean_text(v) if isinstance(v, str) else v
+
+
+class LookupIn(BaseModel):
+    name: str = Field(min_length=2, max_length=50)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def trim_name(cls, v):
+        return _clean_text(v) if isinstance(v, str) else v
+
+
+class LookupOut(BaseModel):
+    id: int
+    name: str
+    is_default: bool
+    created_by: int | None = None
+    created_at: datetime | None = None
+
+    class Config:
+        from_attributes = True
+
+
+class LookupRef(BaseModel):
+    id: int
+    name: str
+
+    class Config:
+        from_attributes = True
+
+
 class EventCreate(BaseModel):
     title: str = Field(min_length=3, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
-    category: str | None = Field(default=None, max_length=100)
-    organizer: str | None = Field(default=None, max_length=200)
+    category: str | None = Field(default=None, max_length=100)  # name of an existing category
+    category_id: int | None = None  # wins over category when both are sent
+    organizer: str = Field(default=DEFAULT_ORGANIZER, min_length=2, max_length=200)
     capacity: int | None = Field(default=None, ge=1, le=100000)
     registration_deadline: datetime | None = None
     fee_amount: Decimal = Field(default=Decimal("0"), ge=0, le=1000000, decimal_places=2)
     location_type: LocationType | None = None
+
+    _trim_organizer = field_validator("organizer", mode="before")(_trim_organizer)
 
 
 class EventOut(BaseModel):
@@ -160,6 +200,7 @@ class EventOut(BaseModel):
     title: str
     description: str | None
     category: str | None
+    category_id: int | None = None
     organizer: str | None
     status: str
     has_form: bool = False
@@ -169,6 +210,7 @@ class EventOut(BaseModel):
     registration_deadline: datetime | None
     fee_amount: Decimal
     created_by: int
+    created_by_name: str | None = None  # set only for admin/super_admin viewers
     created_at: datetime
 
     class Config:
@@ -215,6 +257,7 @@ class SessionCreate(PaymentDetailsMixin):
     meeting_links: list[MeetingLink] | None = Field(default=None, max_length=5)
     speaker: str | None = Field(default=None, max_length=200)
     fee_amount: Decimal = Field(default=Decimal("0"), ge=0, le=1000000, decimal_places=2)
+    session_type_id: int | None = None
 
     @field_validator("meeting_link")
     @classmethod
@@ -242,6 +285,7 @@ class SessionOut(BaseModel):
     account_number: str | None = None
     payment_instructions: str | None = None
     registered_count: int = 0
+    session_type: LookupRef | None = None
 
     @field_validator("meeting_links", mode="before")
     @classmethod
@@ -368,12 +412,15 @@ class AnswersUpdate(BaseModel):
 class EventUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=3, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
-    category: str | None = Field(default=None, max_length=100)
-    organizer: str | None = Field(default=None, max_length=200)
+    category: str | None = Field(default=None, max_length=100)  # name of an existing category; null clears it
+    category_id: int | None = None  # wins over category when both are sent; null clears it
+    organizer: str | None = Field(default=None, min_length=2, max_length=200)
     capacity: int | None = Field(default=None, ge=1, le=100000)
     registration_deadline: datetime | None = None
     fee_amount: Decimal | None = Field(default=None, ge=0, le=1000000, decimal_places=2)
     location_type: LocationType | None = None
+
+    _trim_organizer = field_validator("organizer", mode="before")(_trim_organizer)
 
 
 class SessionUpdate(PaymentDetailsMixin):
@@ -387,6 +434,7 @@ class SessionUpdate(PaymentDetailsMixin):
     meeting_links: list[MeetingLink] | None = Field(default=None, max_length=5)
     speaker: str | None = Field(default=None, max_length=200)
     fee_amount: Decimal | None = Field(default=None, ge=0, le=1000000, decimal_places=2)
+    session_type_id: int | None = None
 
     @field_validator("meeting_link")
     @classmethod

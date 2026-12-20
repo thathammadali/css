@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, Integer, String, Text, Numeric, ForeignKey, DateTime, JSON, UniqueConstraint
+from sqlalchemy import Boolean, Column, Index, Integer, String, Text, Numeric, ForeignKey, DateTime, JSON, UniqueConstraint
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import false, func, true
 from database import Base
@@ -31,13 +31,37 @@ class User(Base):
     role = relationship("Role")
 
 
+class EventCategory(Base):
+    __tablename__ = "event_categories"
+    __table_args__ = (Index("uq_event_categories_name_lower", func.lower(Column("name")), unique=True),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(50), nullable=False)  # unique case-insensitively (index on lower(name))
+    is_default = Column(Boolean, nullable=False, default=False, server_default=false())
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class SessionType(Base):
+    __tablename__ = "session_types"
+    __table_args__ = (Index("uq_session_types_name_lower", func.lower(Column("name")), unique=True),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(50), nullable=False)  # unique case-insensitively (index on lower(name))
+    is_default = Column(Boolean, nullable=False, default=False, server_default=false())
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
 class Event(Base):
     __tablename__ = "events"
 
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String, nullable=False)
     description = Column(Text)
+    # category_id is the source of truth. The string is a mirror kept in sync by the API until it is dropped.
     category = Column(String)
+    category_id = Column(Integer, ForeignKey("event_categories.id"), nullable=True)
     organizer = Column(String)
     status = Column(String, nullable=False, default="DRAFT")  # DRAFT, PUBLISHED, UPCOMING, ...
     form_schema = Column(JSON(none_as_null=True), nullable=True)
@@ -57,6 +81,8 @@ class Event(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     sessions = relationship("EventSession", back_populates="event", cascade="all, delete-orphan")
+    creator = relationship("User", foreign_keys=[created_by])
+    category_ref = relationship("EventCategory")
 
 
 class EventSession(Base):
@@ -78,7 +104,9 @@ class EventSession(Base):
     account_title = Column(String, nullable=True)
     account_number = Column(String(34), nullable=True)
     payment_instructions = Column(Text, nullable=True)
+    session_type_id = Column(Integer, ForeignKey("session_types.id"), nullable=True)
 
+    session_type = relationship("SessionType")
     registrations = relationship("Registration", viewonly=True)
 
     event = relationship("Event", back_populates="sessions")

@@ -4,11 +4,21 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import and_, delete, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from auth import get_current_user_optional, require_roles
 from database import get_db
-from models import Assignment, AssignmentSubmission, Certificate, Event, EventSession, Registration, User
+from models import (
+    Assignment,
+    AssignmentSubmission,
+    Certificate,
+    Event,
+    EventCategory,
+    EventSession,
+    Registration,
+    SessionType,
+    User,
+)
 from schemas import (
     EventCreate,
     EventOut,
@@ -27,6 +37,33 @@ sessions_router = APIRouter(prefix="/sessions", tags=["events"])
 
 def _is_admin(user: User | None) -> bool:
     return user is not None and user.role.name in ("admin", "super_admin")
+
+
+def _event_out(event: Event, user: User | None) -> EventOut:
+    """EventOut plus the creator's full name, shown to admin/super_admin viewers only."""
+    out = EventOut.model_validate(event)
+    out.category = event.category_ref.name if event.category_ref else None
+    if _is_admin(user):
+        out.created_by_name = event.creator.full_name if event.creator else "Unknown"
+    return out
+
+
+def _resolve_category(db: Session, name: str | None, category_id: int | None) -> EventCategory | None:
+    """The category a request refers to (category_id wins over name); None when empty. 400 if it does not exist."""
+    if category_id is not None:
+        found = db.get(EventCategory, category_id)
+    elif name is not None and name.strip():
+        found = db.scalars(select(EventCategory).where(func.lower(EventCategory.name) == name.strip().lower())).first()
+    else:
+        return None
+    if found is None:
+        raise HTTPException(status_code=400, detail="Unknown category. Pick one from GET /lookups/categories.")
+    return found
+
+
+def _check_session_type(db: Session, session_type_id: int | None) -> None:
+    if session_type_id is not None and db.get(SessionType, session_type_id) is None:
+        raise HTTPException(status_code=400, detail="Unknown session type. Pick one from GET /lookups/session-types.")
 
 
 def can_view_event(db: Session, event: Event, user: User | None) -> bool:
@@ -59,10 +96,12 @@ def create_event(
     db: Session = Depends(get_db),
     user: User = Depends(require_roles("admin", "super_admin")),
 ):
+    category = _resolve_category(db, data.category, data.category_id)
     event = Event(
         title=data.title,
         description=data.description,
-        category=data.category,
+        category=category.name if category else None,
+        category_id=category.id if category else None,
         organizer=data.organizer,
         capacity=data.capacity,
         registration_deadline=data.registration_deadline,
@@ -74,12 +113,13 @@ def create_event(
     db.add(event)
     db.commit()
     db.refresh(event)
-    return event
+    return _event_out(event, user)
 
 
 @router.get("", response_model=list[EventOut])
 def list_events(
     category: str | None = None,
+    category_id: int | None = None,
     location_type: str | None = None,
     is_free: bool | None = None,
     date_from: date | None = None,
@@ -88,11 +128,13 @@ def list_events(
     user: User | None = Depends(get_current_user_optional),
 ):
     pkt = timezone(timedelta(hours=5))
-    query = db.query(Event)
+    query = db.query(Event).options(joinedload(Event.creator), joinedload(Event.category_ref))
     if not _is_admin(user):
         query = query.filter(Event.status == "PUBLISHED")
-    if category:
-        query = query.filter(Event.category == category)
+    if category_id is not None:
+        query = query.filter(Event.category_id == category_id)
+    if category and category.strip():
+        query = query.filter(Event.category_ref.has(func.lower(EventCategory.name) == category.strip().lower()))
     if location_type:
         query = query.filter(Event.location_type == location_type)
     if is_free is True:
@@ -109,7 +151,7 @@ def list_events(
                 < datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=pkt)
             )
         query = query.filter(Event.sessions.any(and_(*conditions)))
-    return query.order_by(Event.created_at.desc()).all()
+    return [_event_out(e, user) for e in query.order_by(Event.created_at.desc()).all()]
 
 
 @router.get("/{event_id}", response_model=EventOut)
@@ -118,10 +160,10 @@ def get_event(
     db: Session = Depends(get_db),
     user: User | None = Depends(get_current_user_optional),
 ):
-    event = db.get(Event, event_id)
+    event = db.get(Event, event_id, options=[joinedload(Event.creator), joinedload(Event.category_ref)])
     if event is None or not can_view_event(db, event, user):
         raise HTTPException(status_code=404, detail="Event not found.")
-    return event
+    return _event_out(event, user)
 
 
 @router.post("/{event_id}/publish", response_model=EventOut)
@@ -138,7 +180,7 @@ def publish_event(
     event.status = "PUBLISHED"
     db.commit()
     db.refresh(event)
-    return event
+    return _event_out(event, user)
 
 
 def _payment_fields(
@@ -177,8 +219,10 @@ def create_session(
         raise HTTPException(status_code=400, detail="Session end time must be after the start time.")
     links, primary = _links_payload(data.meeting_links, data.meeting_link)
     payment = _payment_fields(data.fee_amount, data.payment_method, data.account_title, data.account_number, data.payment_instructions)
+    _check_session_type(db, data.session_type_id)
     new_session = EventSession(
         event_id=event_id,
+        session_type_id=data.session_type_id,
         title=data.title,
         starts_at=data.starts_at,
         ends_at=data.ends_at,
@@ -246,13 +290,20 @@ def update_event(
     event = db.get(Event, event_id)
     if event is None:
         raise HTTPException(status_code=404, detail="Event not found.")
-    for field, value in data.model_dump(exclude_unset=True).items():
-        if field in ("title", "fee_amount") and value is None:
+    changes = data.model_dump(exclude_unset=True)
+    if changes.keys() & {"category", "category_id"}:
+        category = _resolve_category(db, changes.get("category"), changes.get("category_id"))
+        event.category_id = category.id if category else None
+        event.category = category.name if category else None
+    changes.pop("category", None)
+    changes.pop("category_id", None)
+    for field, value in changes.items():
+        if field in ("title", "fee_amount", "organizer") and value is None:
             raise HTTPException(status_code=400, detail=f"{field} cannot be empty.")
         setattr(event, field, value)
     db.commit()
     db.refresh(event)
-    return event
+    return _event_out(event, user)
 
 
 @router.patch("/{event_id}/sessions/{session_id}", response_model=SessionOut)
@@ -270,6 +321,7 @@ def update_session(
     for field in ("title", "starts_at", "ends_at", "timezone", "fee_amount"):
         if field in changes and changes[field] is None:
             raise HTTPException(status_code=400, detail=f"{field} cannot be empty.")
+    _check_session_type(db, changes.get("session_type_id"))
     for field, value in changes.items():
         setattr(event_session, field, value)
     if "meeting_links" in changes:
@@ -398,7 +450,7 @@ def finish_event(
     event.status = "FINISHED"
     db.commit()
     db.refresh(event)
-    return event
+    return _event_out(event, user)
 
 
 @router.patch("/{event_id}/reopen", response_model=EventOut)
@@ -415,4 +467,4 @@ def reopen_event(
     event.status = "PUBLISHED"
     db.commit()
     db.refresh(event)
-    return event
+    return _event_out(event, user)
