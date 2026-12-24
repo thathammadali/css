@@ -85,7 +85,7 @@ export function getRequiredRoleForRoute(path: string): 'admin' | 'super_admin' |
   if (path === '/users') {
     return 'super_admin';
   }
-  if (path === '/form-builder' || path === '/reviews') {
+  if (path === '/form-builder' || path === '/reviews' || path === '/categories') {
     return 'admin';
   }
   return null;

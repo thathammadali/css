@@ -145,31 +145,6 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
             SEMS Campus Platform
           </span>
         </div>
-
-        {/* Offline / Mock Mode vs Live Backend Badge */}
-        {process.env.NODE_ENV !== 'production' && isLoggedIn && (
-          <div className="hidden sm:flex items-center ml-1 sm:ml-3 shrink-0">
-            {!isBackendConnected ? (
-              <span
-                id="badge-offline-mock-mode"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/40 shadow-xs"
-                title="Offline / Mock Mode: Authenticated using local prototype data fallback"
-              >
-                <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-                <span>Offline / Mock Mode</span>
-              </span>
-            ) : (
-              <span
-                id="badge-backend-live"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 shadow-xs"
-                title="Live Backend: Authenticated with live Cloudflare tunnel"
-              >
-                <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                <span>Backend Live</span>
-              </span>
-            )}
-          </div>
-        )}
       </div>
 
       {/* Right side: Quick Theme Switcher, Notifications bell and Profile Avatar */}
@@ -192,22 +167,6 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
             {isLightMode ? 'Dark' : 'Light'}
           </span>
         </button>
-
-        {process.env.NODE_ENV !== 'production' && (
-        <button
-          type="button"
-          onClick={() => setShowTunnelModal(true)}
-          style={{ borderColor: 'var(--topbar-border)' }}
-          className="p-2 sm:px-2.5 rounded-xl border text-[var(--text-secondary)] hover:text-cyan-500 hover:bg-black/5 dark:hover:bg-white/[0.08] transition-colors cursor-pointer flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-accent)]"
-          aria-label="Backend Tunnel & Origin"
-          title="Backend Tunnel & CORS Origin Config"
-        >
-          <Server className="w-4 h-4 text-cyan-500" />
-          <span className="hidden xl:inline text-xs font-medium" style={{ color: 'var(--text-primary)' }}>
-            Tunnel
-          </span>
-        </button>
-        )}
 
         {/* Quick Theme Switcher */}
         <div className="relative" ref={themeRef}>
@@ -415,21 +374,6 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
                     {userEmail}
                   </div>
                 )}
-                {process.env.NODE_ENV !== 'production' && isLoggedIn && (
-                  <div className="mt-1.5 pt-1 border-t border-white/[0.08]">
-                    {!isBackendConnected ? (
-                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/35">
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                        Offline / Mock Account
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/35">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                        Live Tunnel Account
-                      </span>
-                    )}
-                  </div>
-                )}
               </div>
 
               <div className="space-y-1">
@@ -482,13 +426,6 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
       </div>
       </div>
     </header>
-
-    {process.env.NODE_ENV !== 'production' && (
-      <BackendConnectionModal
-        isOpen={showTunnelModal}
-        onClose={() => setShowTunnelModal(false)}
-      />
-    )}
   </>
   );
 };

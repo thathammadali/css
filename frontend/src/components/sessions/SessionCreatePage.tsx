@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ArrowLeft,
   MapPin,
@@ -17,6 +17,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { SessionItem, DashboardRole, EventItem } from '../../types';
+import { lookupsApi, LookupOption } from '../../lib/api';
 import { isIntegerInRange, isMoney } from '../../utils/validators';
 
 interface SessionCreatePageProps {
@@ -30,19 +31,6 @@ interface SessionCreatePageProps {
 }
 
 const PAYMENT_METHODS = ['Bank transfer', 'JazzCash', 'Easypaisa', 'Other'];
-
-const PREDEFINED_SESSION_CATEGORIES = [
-  'Technical Workshop',
-  'Hands-on Lab',
-  'Seminar & Keynote',
-  'Hackathon & Competition',
-  'Guest Lecture',
-  'Competitive Programming',
-  'Career & Industry Panel',
-  'Project Exhibition',
-  'Networking Session',
-  'General Session',
-];
 
 const TIMEZONES = [
   'PKT (UTC+5:00)',
@@ -161,18 +149,52 @@ export const SessionCreatePage: React.FC<SessionCreatePageProps> = ({
     String(initialSession?.meetingDetails ?? '')
   );
 
-  // Category selection & Custom Category support
+  // Session Type loaded from GET /lookups/session-types (replaces hard-coded session categories)
   const parentEvt = availableEvents.find((e) => e.id === (initialSession?.eventId || preselectedEventId));
-  const initialCategoryVal = String(
-    initialSession?.category ?? parentEvt?.category ?? 'Technical Workshop'
-  );
-  const isInitiallyCustom = !PREDEFINED_SESSION_CATEGORIES.includes(initialCategoryVal);
+  const [sessionTypes, setSessionTypes] = useState<LookupOption[]>([]);
+  const [sessionTypeId, setSessionTypeId] = useState<number | ''>(initialSession?.sessionTypeId ?? '');
+  const [isCustomType, setIsCustomType] = useState(false);
+  const [customTypeInput, setCustomTypeInput] = useState('');
+  const [isCreatingType, setIsCreatingType] = useState(false);
 
-  const [category, setCategory] = useState(isInitiallyCustom ? 'Custom' : initialCategoryVal);
-  const [isCustomCategory, setIsCustomCategory] = useState(isInitiallyCustom);
-  const [customCategoryInput, setCustomCategoryInput] = useState(
-    isInitiallyCustom ? initialCategoryVal : ''
-  );
+  useEffect(() => {
+    let active = true;
+    lookupsApi
+      .listSessionTypes()
+      .then((list) => {
+        if (!active) return;
+        setSessionTypes(list);
+        if (initialSession?.sessionTypeId) {
+          setSessionTypeId(initialSession.sessionTypeId);
+        } else if (list.length > 0) {
+          setSessionTypeId((prev) => (prev === '' ? list[0].id : prev));
+        }
+      })
+      .catch(() => {
+        if (active) onNotify('Failed to load session types.');
+      });
+    return () => {
+      active = false;
+    };
+  }, [initialSession?.sessionTypeId, onNotify]);
+
+  const handleAddCustomType = async () => {
+    const trimmed = customTypeInput.trim();
+    if (!trimmed) return;
+    setIsCreatingType(true);
+    try {
+      const created = await lookupsApi.createSessionType(trimmed);
+      setSessionTypes((prev) => [...prev, created]);
+      setSessionTypeId(created.id);
+      setCustomTypeInput('');
+      setIsCustomType(false);
+      onNotify(`Added session type "${created.name}".`);
+    } catch (err: any) {
+      onNotify(err?.message || 'Failed to add custom session type.');
+    } finally {
+      setIsCreatingType(false);
+    }
+  };
 
   // Capacity / Seats
   const [totalSeats, setTotalSeats] = useState<number>(initialSession?.totalSeats || 60);
@@ -181,7 +203,7 @@ export const SessionCreatePage: React.FC<SessionCreatePageProps> = ({
   const [society, setSociety] = useState(
     String(
       initialSession?.society ??
-      (parentEvt?.organizer || 'Robotics & AI Society')
+      (parentEvt?.organizer || 'Computer Science Society')
     )
   );
 
@@ -283,8 +305,8 @@ export const SessionCreatePage: React.FC<SessionCreatePageProps> = ({
       }
     }
 
-    if (isCustomCategory && !customCategoryInput.trim()) {
-      newErrors.category = 'Please enter a name for the custom category.';
+    if (isCustomType && !customTypeInput.trim()) {
+      newErrors.category = 'Please enter a name for the custom session type.';
     }
 
     if (paymentRequired && (!isMoney(amount) || amount <= 0)) {
@@ -334,9 +356,22 @@ export const SessionCreatePage: React.FC<SessionCreatePageProps> = ({
 
     const formattedTime = `${String(startTime ?? '')} – ${String(endTime ?? '')}`;
     const parentEvent = availableEvents.find((evt) => evt.id === selectedEventId);
-    const resolvedCategory = isCustomCategory
-      ? String(customCategoryInput ?? '').trim()
-      : String(category ?? parentEvent?.category ?? 'General Session').trim();
+    let resolvedTypeId = typeof sessionTypeId === 'number' ? sessionTypeId : null;
+    let resolvedTypeName =
+      sessionTypes.find((t) => t.id === resolvedTypeId)?.name || null;
+
+    if (isCustomType && customTypeInput.trim()) {
+      try {
+        const created = await lookupsApi.createSessionType(customTypeInput.trim());
+        resolvedTypeId = created.id;
+        resolvedTypeName = created.name;
+      } catch (err: any) {
+        setIsSubmitting(false);
+        setSubmitError(err?.message || 'Failed to add custom session type.');
+        onNotify(err?.message || 'Failed to add custom session type.');
+        return;
+      }
+    }
 
     const isOnlineMode = deliveryMode === 'online' || deliveryMode === 'hybrid';
     const computedLocation = deliveryMode === 'online'
@@ -384,7 +419,9 @@ export const SessionCreatePage: React.FC<SessionCreatePageProps> = ({
       capacity: `0 / ${totalSeats} slots filled`,
       totalSeats: Number(totalSeats) || 60,
       seatsRemaining: Number(totalSeats) || 60,
-      category: resolvedCategory,
+      category: parentEvent?.category,
+      sessionTypeId: resolvedTypeId,
+      sessionTypeName: resolvedTypeName,
       registrationRequired: registrationRequired,
       registrationDeadline: safeRegistrationDeadline || undefined,
       isPaid: paymentRequired,
@@ -512,9 +549,6 @@ export const SessionCreatePage: React.FC<SessionCreatePageProps> = ({
                   const found = availableEvents.find((evt) => evt.id === e.target.value);
                   if (found) {
                     setSociety(found.organizer);
-                    if (!isCustomCategory) {
-                      setCategory(found.category);
-                    }
                   }
                   if (hasSubmitted) {
                     setErrors((prev) => ({
@@ -582,51 +616,51 @@ export const SessionCreatePage: React.FC<SessionCreatePageProps> = ({
             )}
           </div>
 
-          {/* 2. Category with Custom Category Creation Support (Issue 5) */}
+          {/* 2. Session Type from GET /lookups/session-types */}
           <div className="space-y-2 p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.08]">
             <div className="flex items-center justify-between">
               <label className="text-xs sm:text-[13px] font-medium text-white flex items-center gap-1.5">
                 <Tag className="w-3.5 h-3.5 text-[var(--primary-accent)]" />
-                <span>Session Category</span>
-                <span className="text-rose-400">*</span>
+                <span>Session Type</span>
               </label>
               <button
                 type="button"
-                onClick={() => {
-                  setIsCustomCategory(!isCustomCategory);
-                  if (!isCustomCategory && !customCategoryInput) {
-                    setCustomCategoryInput('');
-                  }
-                }}
+                onClick={() => setIsCustomType((prev) => !prev)}
                 className="text-xs text-[var(--primary-accent)] hover:underline flex items-center gap-1 cursor-pointer font-medium"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>{isCustomCategory ? 'Use Pre-defined List' : 'Add Custom Category'}</span>
+                <span>{isCustomType ? 'Choose from list' : '+ Add custom type'}</span>
               </button>
             </div>
 
-            {isCustomCategory ? (
-              <div className="space-y-1">
+            {isCustomType ? (
+              <div className="flex gap-2">
                 <input
                   type="text"
-                  value={customCategoryInput}
-                  onChange={(e) => setCustomCategoryInput(e.target.value)}
-                  placeholder="Enter new custom category (e.g. Quantum Computing & Cryptography)"
-                  className="w-full h-11 px-3.5 rounded-xl bg-black/30 border border-white/[0.15] text-[14px] text-white placeholder-white/35 focus:outline-none focus:border-[var(--primary-accent)] focus:ring-1 focus:ring-[var(--primary-accent)]"
+                  value={customTypeInput}
+                  onChange={(e) => setCustomTypeInput(e.target.value)}
+                  placeholder="Enter new session type (e.g. Bootcamp)"
+                  className="flex-1 h-11 px-3.5 rounded-xl bg-black/30 border border-white/[0.15] text-[14px] text-white placeholder-white/35 focus:outline-none focus:border-[var(--primary-accent)] focus:ring-1 focus:ring-[var(--primary-accent)]"
                 />
-                <p className="text-[11px] text-[var(--text-sec-70)]">
-                  Organizers can create any relevant custom category without being restricted to fixed categories.
-                </p>
+                <button
+                  type="button"
+                  disabled={isCreatingType || !customTypeInput.trim()}
+                  onClick={handleAddCustomType}
+                  className="h-11 px-4 rounded-xl bg-[var(--primary-accent)] text-white text-xs font-medium cursor-pointer disabled:opacity-50"
+                >
+                  {isCreatingType ? 'Adding...' : 'Add'}
+                </button>
               </div>
             ) : (
               <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
+                value={sessionTypeId}
+                onChange={(e) => setSessionTypeId(e.target.value ? Number(e.target.value) : '')}
                 className="w-full h-11 px-3 rounded-xl bg-slate-900 border border-white/[0.15] text-xs sm:text-[13px] text-white focus:outline-none focus:border-[var(--primary-accent)] focus:ring-1 focus:ring-[var(--primary-accent)]"
               >
-                {PREDEFINED_SESSION_CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
+                <option value="">-- Select Session Type --</option>
+                {sessionTypes.map((type) => (
+                  <option key={type.id} value={type.id}>
+                    {type.name}
                   </option>
                 ))}
               </select>

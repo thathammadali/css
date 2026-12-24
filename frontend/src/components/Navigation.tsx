@@ -14,6 +14,7 @@ import {
   MoreHorizontal,
   X,
   ShieldCheck,
+  Tags,
 } from 'lucide-react';
 import { NavTab, DashboardRole } from '../types';
 import { SemsLogo } from './SemsLogo';
@@ -73,6 +74,7 @@ export const Navigation: React.FC<NavigationProps> = ({
           { id: 'sessions', label: 'Sessions', icon: Calendar },
           { id: 'registrants', label: 'Registrants & Fees', icon: Users },
           { id: 'certificates', label: 'Certificates & Templates', icon: Award },
+          { id: 'categories', label: 'Categories & Types', icon: Tags },
           { id: 'profile', label: 'Profile', icon: User },
           { id: 'about', label: 'About', icon: Info },
         ];
@@ -83,6 +85,7 @@ export const Navigation: React.FC<NavigationProps> = ({
           { id: 'sessions', label: 'Sessions', icon: Calendar },
           { id: 'registrants', label: 'Registrants & Fees', icon: Users },
           { id: 'certificates', label: 'Certificates & Templates', icon: Award },
+          { id: 'categories', label: 'Categories & Types', icon: Tags },
           { id: 'users', label: 'Users & Roles', icon: ShieldCheck },
           { id: 'profile', label: 'Profile', icon: User },
           { id: 'about', label: 'About', icon: Info },

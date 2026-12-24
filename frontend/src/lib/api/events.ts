@@ -21,11 +21,14 @@ export function mapBackendEvent(raw: any, rawSessions: any[] = []): EventItem {
     title,
     description: raw.description || '',
     category: raw.category || 'General',
-    organizer: raw.organizer || 'University Campus',
+    categoryId: raw.category_id ?? null,
+    mode: raw.mode === 'standalone' ? 'standalone' : 'multi_session',
+    organizer: raw.organizer || 'Computer Science Society',
     status: (raw.status === 'DRAFT' ? 'PENDING_APPROVAL' : raw.status) as EventStatus,
     sessions: rawSessions.map((s) => mapBackendSession(s, eventId, title, meta)),
     registrationDeadline: raw.registration_deadline || '',
-    createdBy: String(raw.created_by ?? 'System'),
+    createdBy: String(raw.created_by ?? ''),
+    createdByName: raw.created_by_name ?? null,
     createdAt: raw.created_at || new Date().toISOString(),
   } as EventItem;
 }
@@ -106,9 +109,12 @@ export const eventsApi = {
     const raw = await jsonRequest('POST', '/events', {
       title: input.title,
       description: input.description || null,
-      category: input.category || null,
-      ...(input.categoryId !== undefined ? { category_id: input.categoryId } : {}),
-      organizer: input.organizer || null,
+      ...(input.categoryId !== undefined && input.categoryId !== null
+        ? { category_id: input.categoryId }
+        : input.category
+        ? { category: input.category }
+        : {}),
+      organizer: input.organizer || 'Computer Science Society',
       capacity: input.capacity || null,
       registration_deadline: input.registrationDeadline || null,
       location_type: input.locationType || null,

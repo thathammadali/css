@@ -45,13 +45,19 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
           <X className="w-5 h-5" />
         </button>
 
-        {/* Category & Society */}
+        {/* Category / Type & Society */}
         <div className="flex items-center gap-2 mb-2">
           <span className="text-[11px] font-inter uppercase tracking-wider text-[var(--primary-accent)] font-medium bg-[var(--accent-15)] border border-[var(--accent-30)] px-2 py-0.5 rounded-lg">
             {session.society}
           </span>
-          <span className="text-xs text-[var(--text-secondary)]">·</span>
-          <span className="text-xs text-[var(--text-secondary)]">{session.category || 'Workshop'}</span>
+          {(session.sessionTypeName || session.category) && (
+            <>
+              <span className="text-xs text-[var(--text-secondary)]">·</span>
+              <span className="text-xs text-[var(--text-secondary)]">
+                {session.sessionTypeName || session.category}
+              </span>
+            </>
+          )}
         </div>
 
         {/* Title */}

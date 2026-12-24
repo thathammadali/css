@@ -23,6 +23,7 @@ interface EventsListPageProps {
   onBackToHome: () => void;
   onSelectEvent: (event: EventItem) => void;
   onNavigateToCreateEvent: () => void;
+  onNavigateToCreateStandaloneEvent?: () => void;
   onSwitchToSessionsView?: () => void;
   isLoading?: boolean;
 }
@@ -38,6 +39,7 @@ export const EventsListPage: React.FC<EventsListPageProps> = ({
   onBackToHome,
   onSelectEvent,
   onNavigateToCreateEvent,
+  onNavigateToCreateStandaloneEvent,
   onSwitchToSessionsView,
   isLoading = false,
 }) => {
@@ -156,28 +158,40 @@ export const EventsListPage: React.FC<EventsListPageProps> = ({
           )}
 
           {canCreateEvent && (
-            <button
-              type="button"
-              onClick={onNavigateToCreateEvent}
-              className="px-4 py-2 rounded-xl bg-[var(--primary-accent)] hover:brightness-110 text-white text-xs font-medium cursor-pointer transition-all flex items-center gap-1.5 shadow-lg shadow-[var(--primary-accent)]/20"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{isSuperAdmin ? 'Create Event' : 'Propose Event'}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {onNavigateToCreateStandaloneEvent && (
+                <button
+                  type="button"
+                  onClick={onNavigateToCreateStandaloneEvent}
+                  className="px-3.5 py-2 rounded-xl bg-[var(--primary-accent)] hover:brightness-110 text-white text-xs font-medium cursor-pointer transition-all flex items-center gap-1.5 shadow-lg shadow-[var(--primary-accent)]/20"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Standalone event</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onNavigateToCreateEvent}
+                className="px-3.5 py-2 rounded-xl bg-white/[0.10] hover:bg-white/[0.16] border border-white/20 text-white text-xs font-medium cursor-pointer transition-all flex items-center gap-1.5"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Multi-session event</span>
+              </button>
+            </div>
           )}
         </div>
       </div>
 
       {/* Super Admin Pending Approval Alert */}
       {isSuperAdmin && pendingCount > 0 && (
-        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-4">
+        <div className="glass-panel p-4 rounded-2xl border border-[var(--panel-border)] flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <AlertCircle className="w-5 h-5 text-amber-400 shrink-0" />
+            <AlertCircle className="w-5 h-5 text-[var(--text-primary)] shrink-0" />
             <div>
-              <p className="text-xs sm:text-sm font-semibold text-amber-200">
+              <p className="text-xs sm:text-sm font-semibold text-[var(--text-primary)]">
                 {pendingCount} Event{pendingCount > 1 ? 's' : ''} Awaiting Super Admin Publication Approval
               </p>
-              <p className="text-[11px] sm:text-xs text-amber-300/70">
+              <p className="text-[11px] sm:text-xs text-[var(--text-primary)]/80">
                 Events proposed by society administrators remain unpublished until reviewed and approved by Super Admin.
               </p>
             </div>

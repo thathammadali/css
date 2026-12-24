@@ -7,11 +7,9 @@ import {
   Sparkles,
   Calendar,
   Palette,
-  Server,
 } from 'lucide-react';
 import { UserRole, FormErrors } from '../types';
 import { authApi } from '../lib/api';
-import { BackendConnectionModal } from './BackendConnectionModal';
 import { useTheme } from '../context/ThemeContext';
 import { THEME_SWATCHES, THEME_STORAGE_KEY, applyThemeToDocument } from '../data/themes';
 import {
@@ -55,21 +53,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>(initialMode);
   const [accountType, setAccountType] = useState<'student' | 'guest'>('student');
-  const [showTunnelModal, setShowTunnelModal] = useState(false);
-  const [tunnelLive, setTunnelLive] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    if (process.env.NODE_ENV === 'production') return;
-    let mounted = true;
-    authApi.checkHealth().then((res) => {
-      if (mounted) {
-        setTunnelLive(res.ok);
-      }
-    });
-    return () => {
-      mounted = false;
-    };
-  }, []);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -330,41 +313,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             <Sparkles className="w-3.5 h-3.5 text-[var(--primary-accent)]" />
             <span>About</span>
           </button>
-
-          {process.env.NODE_ENV !== 'production' && (
-            <>
-          <button
-            type="button"
-            onClick={() => setShowTunnelModal(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/30 text-cyan-200 hover:text-white text-xs font-inter font-medium transition-all duration-200 cursor-pointer backdrop-blur-xl shadow-md active:scale-95"
-            title="Configure Backend Tunnel & Copy Preview Origin for CORS"
-          >
-            <Server className="w-3.5 h-3.5 text-cyan-400" />
-            <span className="hidden sm:inline">Tunnel & Origin</span>
-            <span className="sm:hidden">Tunnel</span>
-          </button>
-
-          {tunnelLive === true ? (
-            <div
-              id="login-tunnel-live-badge"
-              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-inter font-medium backdrop-blur-xl shadow-xs"
-              title="Cloudflare Tunnel Connected: Real authentication active"
-            >
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
-              <span>Backend Live</span>
-            </div>
-          ) : tunnelLive === false ? (
-            <div
-              id="login-tunnel-offline-badge"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-inter font-medium backdrop-blur-xl shadow-xs"
-              title="Tunnel unreachable: App will fall back to local offline mock data"
-            >
-              <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-              <span>Offline / Mock Mode</span>
-            </div>
-          ) : null}
-            </>
-          )}
         </div>
 
         {/* Quick Theme Switcher on Login Page */}
@@ -927,13 +875,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           </div>
         </div>
       </div>
-
-      {process.env.NODE_ENV !== 'production' && (
-      <BackendConnectionModal
-        isOpen={showTunnelModal}
-        onClose={() => setShowTunnelModal(false)}
-      />
-      )}
     </div>
   );
 };

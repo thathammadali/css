@@ -78,6 +78,7 @@ export const SessionsManager: React.FC<SessionsManagerProps> = ({
 
   const [editingSession, setEditingSession] = useState<SessionItem | null>(null);
   const [editingEvent, setEditingEvent] = useState<EventItem | null>(null);
+  const [createEventMode, setCreateEventMode] = useState<'standalone' | 'multi_session'>('multi_session');
   const [sessionParentEventId, setSessionParentEventId] = useState<string | undefined>(undefined);
 
   // Active selections
@@ -128,6 +129,13 @@ export const SessionsManager: React.FC<SessionsManagerProps> = ({
 
   const handleNavigateToCreateEvent = () => {
     setEditingEvent(null);
+    setCreateEventMode('multi_session');
+    setSubScreen('event-create');
+  };
+
+  const handleNavigateToCreateStandaloneEvent = () => {
+    setEditingEvent(null);
+    setCreateEventMode('standalone');
     setSubScreen('event-create');
   };
 
@@ -180,7 +188,9 @@ export const SessionsManager: React.FC<SessionsManagerProps> = ({
         const patch: Record<string, unknown> = {
           title: eventData.title,
           description: eventData.description ?? null,
-          category: eventData.category ?? null,
+          ...(eventData.categoryId !== undefined && eventData.categoryId !== null
+            ? { category_id: eventData.categoryId }
+            : { category: eventData.category ?? null }),
           organizer: eventData.organizer ?? null,
           capacity: eventData.capacity ?? null,
           registration_deadline: eventData.registrationDeadline || null,
@@ -199,6 +209,7 @@ export const SessionsManager: React.FC<SessionsManagerProps> = ({
         title: eventData.title,
         description: eventData.description,
         category: eventData.category,
+        categoryId: eventData.categoryId ?? undefined,
         organizer: eventData.organizer,
         capacity: eventData.capacity ?? null,
         registrationDeadline: eventData.registrationDeadline
@@ -210,14 +221,30 @@ export const SessionsManager: React.FC<SessionsManagerProps> = ({
       onUpdateEvents(eventService.getEvents());
       onNotify(
         currentRole === 'super_admin'
-          ? `Event "${created.title}" published!`
-          : `Event "${created.title}" submitted for Super Admin publication approval.`
+          ? `Event "${created.title}" created!`
+          : `Event "${created.title}" created — awaiting super admin approval.`
       );
       setSelectedEventId(created.id);
       setSubScreen('event-detail');
     } catch (error) {
       throw error;
     }
+  };
+
+  const handleSaveStandaloneEvent = async (payload: {
+    event: Record<string, unknown>;
+    session: Record<string, unknown>;
+  }) => {
+    const created = await eventsApi.createStandaloneEvent(payload);
+    await eventService.refreshFromBackend();
+    onUpdateEvents(eventService.getEvents());
+    onNotify(
+      currentRole === 'super_admin'
+        ? `Standalone event "${created.title}" created!`
+        : `Standalone event "${created.title}" created — awaiting super admin approval.`
+    );
+    setSelectedEventId(created.id);
+    setSubScreen('event-detail');
   };
 
   const handleApproveEvent = async (eventId: string) => {
@@ -308,8 +335,11 @@ export const SessionsManager: React.FC<SessionsManagerProps> = ({
           location: newOrUpdatedSession.location || null,
           capacity: newOrUpdatedSession.totalSeats ?? null,
           ...(meetingLinks !== undefined ? { meeting_links: meetingLinks } : {}),
+          ...(newOrUpdatedSession.sessionTypeId !== undefined && newOrUpdatedSession.sessionTypeId !== null
+            ? { session_type_id: newOrUpdatedSession.sessionTypeId }
+            : {}),
           speaker: newOrUpdatedSession.speaker || null,
-          fee_amount: newOrUpdatedSession.isPaid ? Number(newOrUpdatedSession.amount ?? 0) : 0,
+          fee_amount: String(newOrUpdatedSession.isPaid ? Number(newOrUpdatedSession.amount ?? 0) : 0),
           ...(newOrUpdatedSession.isPaid
             ? {
                 payment_method: newOrUpdatedSession.paymentDetails?.method ?? null,
@@ -330,9 +360,10 @@ export const SessionsManager: React.FC<SessionsManagerProps> = ({
           timezone: 'Asia/Karachi',
           location: newOrUpdatedSession.location || undefined,
           capacity: newOrUpdatedSession.totalSeats ?? null,
+          sessionTypeId: newOrUpdatedSession.sessionTypeId ?? undefined,
           meetingLinks,
           speaker: newOrUpdatedSession.speaker || undefined,
-          feeAmount: newOrUpdatedSession.isPaid ? Number(newOrUpdatedSession.amount ?? 0) : 0,
+          feeAmount: String(newOrUpdatedSession.isPaid ? Number(newOrUpdatedSession.amount ?? 0) : 0),
           paymentDetails: newOrUpdatedSession.isPaid ? newOrUpdatedSession.paymentDetails : undefined,
         });
         await eventService.refreshFromBackend();
@@ -461,8 +492,10 @@ export const SessionsManager: React.FC<SessionsManagerProps> = ({
         currentRole={currentRole}
         currentUserEmail={currentUserEmail}
         initialEvent={editingEvent}
+        eventMode={createEventMode}
         onBack={() => setSubScreen(selectedEventId ? 'event-detail' : 'events')}
         onSave={handleSaveEvent}
+        onSaveStandalone={handleSaveStandaloneEvent}
         onNotify={onNotify}
       />
     );
@@ -490,6 +523,7 @@ export const SessionsManager: React.FC<SessionsManagerProps> = ({
       onBackToHome={onNavigateHome}
       onSelectEvent={handleSelectEvent}
       onNavigateToCreateEvent={handleNavigateToCreateEvent}
+      onNavigateToCreateStandaloneEvent={handleNavigateToCreateStandaloneEvent}
       onSwitchToSessionsView={() => setSubScreen('list')}
     />
   );

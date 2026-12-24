@@ -21,6 +21,7 @@ import { FormBuilderPage } from './components/forms/FormBuilderPage';
 import { PaymentReviewPage } from './components/reviews/PaymentReviewPage';
 import { CertificatesPage } from './components/certificates/CertificatesPage';
 import { UsersPage } from './components/users/UsersPage';
+import { CategoriesTypesPage } from './components/lookups/CategoriesTypesPage';
 import { ProfilePage } from './components/profile/ProfilePage';
 import { AccessDeniedPage } from './components/AccessDeniedPage';
 import { parseHash, isRouteProtected, getRequiredRoleForRoute } from './utils/router';
@@ -194,6 +195,8 @@ export default function App() {
         return '/form-builder';
       case 'certificates':
         return targetCertificateId ? `/certificates/${targetCertificateId}` : '/certificates';
+      case 'categories':
+        return '/categories';
       case 'users':
         return '/users';
       case 'profile':
@@ -361,6 +364,11 @@ export default function App() {
 
     if (path === '/users') {
       setCurrentTab('users');
+      return;
+    }
+
+    if (path === '/categories') {
+      setCurrentTab('categories');
       return;
     }
 
@@ -1033,6 +1041,31 @@ export default function App() {
                 onBack={() => navigate('#/home')}
                 onNotify={showNotification}
               />
+            </motion.div>
+          )}
+
+          {/* TAB: MANAGE CATEGORIES & TYPES (Admin & Super Admin Only) */}
+          {currentTab === 'categories' && (
+            <motion.div
+              key="tab-categories"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.15 }}
+            >
+              {currentRole !== 'admin' && currentRole !== 'super_admin' ? (
+                <AccessDeniedPage
+                  requiredRole="Administrator"
+                  currentRole={currentRole}
+                  onNavigateHome={() => navigate('/home')}
+                  onNavigateSessions={() => navigate('/sessions')}
+                />
+              ) : (
+                <CategoriesTypesPage
+                  onBack={() => navigate('/home')}
+                  onNotify={showNotification}
+                />
+              )}
             </motion.div>
           )}
 

@@ -15,6 +15,7 @@ export type NavTab =
   | 'form-builder'
   | 'registrants'
   | 'certificates'
+  | 'categories'
   | 'tasks'
   | 'about'
   | 'profile'
@@ -195,6 +196,8 @@ export interface SessionItem {
   totalSeats?: number;
   seatsRemaining?: number;
   category?: string;
+  sessionTypeId?: number | null;
+  sessionTypeName?: string | null;
   description?: string;
   wing?: string;
   registrationRequired?: boolean;
@@ -230,6 +233,8 @@ export interface EventItem {
   title: string;
   description: string;
   category: string;
+  categoryId?: number | null;
+  mode?: 'standalone' | 'multi_session';
   organizer: string;
   status: EventStatus;
   bannerUrl?: string;
@@ -241,6 +246,7 @@ export interface EventItem {
   isPaid?: boolean;
   feeAmount?: number;
   createdBy: string;
+  createdByName?: string | null;
   createdAt: string;
   publishedAt?: string;
   approvedBy?: string;
