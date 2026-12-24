@@ -13,7 +13,7 @@ import {
   RegistrationFormConfig,
 } from '../../types';
 import { eventService } from '../../services/eventService';
-import { eventsApi } from '../../services/apiClient';
+import { eventsApi } from '../../lib/api';
 import { EventsListPage } from '../events/EventsListPage';
 import { EventDetailPage } from '../events/EventDetailPage';
 import { EventCreatePage } from '../events/EventCreatePage';

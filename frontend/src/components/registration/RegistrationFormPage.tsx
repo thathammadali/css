@@ -25,8 +25,7 @@ import {
 } from '../../types';
 import { getSessionCapacity } from '../../utils/capacityHelper';
 import { storageService } from '../../services/storageService';
-import { registrationApi } from '../../services/registrationApi';
-import { apiFetch, authApi } from '../../services/apiClient';
+import { registrationApi, apiFetch, authApi } from '../../lib/api';
 import { PaymentDetailsCard } from './PaymentDetailsCard';
 import {
   INVALID_EMAIL_MESSAGE,

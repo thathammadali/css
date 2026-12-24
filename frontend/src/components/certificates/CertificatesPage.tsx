@@ -9,8 +9,7 @@ import {
 } from '../../types';
 import { CertificateRenderer } from './CertificateRenderer';
 import { TemplateComboBox } from './TemplateComboBox';
-import { certificateApi } from '../../services/certificateApi';
-import { apiFetch, readError } from '../../services/apiClient';
+import { certificateApi, apiFetch, readError } from '../../lib/api';
 
 const DETAIL_FIELDS: { key: keyof CertificateSettings; label: string; max: number; multiline?: boolean }[] = [
   { key: 'title', label: 'Title', max: 60 },

@@ -35,7 +35,7 @@ import { SessionCommentsSection } from './SessionCommentsSection';
 import { SessionTasksSection } from './SessionTasksSection';
 import { eventService } from '../../services/eventService';
 import { getSessionCapacity } from '../../utils/capacityHelper';
-import { registrationApi } from '../../services/registrationApi';
+import { registrationApi } from '../../lib/api';
 import { validateReceiptFile } from '../../utils/validators';
 import { PaymentDetailsCard } from '../registration/PaymentDetailsCard';
 import { formatDeadline } from '../../utils/formatDeadline';

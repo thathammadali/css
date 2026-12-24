@@ -33,7 +33,7 @@ import {
 } from '../../types';
 import { eligibilityService } from '../../services/eligibilityService';
 import { eventService } from '../../services/eventService';
-import { registrationApi } from '../../services/registrationApi';
+import { registrationApi } from '../../lib/api';
 import { validateReceiptFile } from '../../utils/validators';
 
 interface PaymentReviewPageProps {

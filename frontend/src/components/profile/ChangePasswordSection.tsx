@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { KeyRound } from 'lucide-react';
-import { authApi } from '../../services/apiClient';
+import { authApi } from '../../lib/api';
 
 const MIN_LENGTH = 8;
 const inputClass =

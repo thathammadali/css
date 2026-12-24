@@ -7,7 +7,7 @@ import { EventItem, SessionItem, EventStatus, DashboardRole, SessionRecordingSta
 import { DEMO_MODE } from '../config';
 import { INITIAL_EVENTS } from '../data/mockEvents';
 import { notificationService } from './notificationService';
-import { eventsApi } from './apiClient';
+import { eventsApi } from '../lib/api';
 
 const EVENTS_STORAGE_KEY = 'sems_events_data';
 

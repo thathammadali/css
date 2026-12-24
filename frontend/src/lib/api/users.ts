@@ -1,32 +1,8 @@
-import { UserAccount } from '../types';
-import { apiFetch } from './apiClient';
+import { UserAccount } from '../../types';
+import { apiFetch, ApiError, JSON_HEADERS, readError } from './client';
+import { ListUsersParams, ManagedUserRole } from './types';
 
-export type ManagedUserRole = 'student' | 'admin' | 'super_admin';
-
-export interface ListUsersParams {
-  q?: string;
-  role?: ManagedUserRole | '';
-  limit?: number;
-  offset?: number;
-}
-
-async function readDetailError(res: Response): Promise<string> {
-  const body = await res.json().catch(() => null);
-  const detail = body?.detail;
-  if (typeof detail === 'string' && detail.trim()) {
-    return detail;
-  }
-  if (Array.isArray(detail)) {
-    return detail
-      .map((item: { loc?: (string | number)[]; msg?: string }) =>
-        item?.msg ? `${(item.loc || []).slice(-1)[0] ?? 'field'}: ${item.msg}` : JSON.stringify(item)
-      )
-      .join(', ');
-  }
-  return body?.message || `Request failed (${res.status})`;
-}
-
-function mapUserOut(raw: any): UserAccount {
+export function mapBackendManagedUser(raw: any): UserAccount {
   const role: ManagedUserRole =
     raw.role === 'super_admin' || raw.role === 'admin' ? raw.role : 'student';
 
@@ -64,33 +40,33 @@ export const usersApi = {
     const queryString = qs.toString();
     const res = await apiFetch(`/users${queryString ? `?${queryString}` : ''}`);
     if (!res.ok) {
-      throw new Error(await readDetailError(res));
+      throw new ApiError(await readError(res), res.status);
     }
     const data = await res.json();
-    return Array.isArray(data) ? data.map(mapUserOut) : [];
+    return Array.isArray(data) ? data.map(mapBackendManagedUser) : [];
   },
 
   async updateRole(id: string | number, role: ManagedUserRole): Promise<UserAccount> {
     const res = await apiFetch(`/users/${encodeURIComponent(String(id))}/role`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ role }),
     });
     if (!res.ok) {
-      throw new Error(await readDetailError(res));
+      throw new ApiError(await readError(res), res.status);
     }
-    return mapUserOut(await res.json());
+    return mapBackendManagedUser(await res.json());
   },
 
   async updateStatus(id: string | number, isActive: boolean): Promise<UserAccount> {
     const res = await apiFetch(`/users/${encodeURIComponent(String(id))}/status`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ is_active: isActive }),
     });
     if (!res.ok) {
-      throw new Error(await readDetailError(res));
+      throw new ApiError(await readError(res), res.status);
     }
-    return mapUserOut(await res.json());
+    return mapBackendManagedUser(await res.json());
   },
 };

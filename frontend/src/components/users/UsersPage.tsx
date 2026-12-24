@@ -10,7 +10,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { UserAccount, DashboardRole } from '../../types';
-import { usersApi, ManagedUserRole } from '../../services/usersApi';
+import { usersApi, ManagedUserRole } from '../../lib/api';
 import { EmptyState } from '../EmptyState';
 import { SkeletonState } from '../SkeletonState';
 

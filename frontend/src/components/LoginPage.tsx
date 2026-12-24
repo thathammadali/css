@@ -10,7 +10,7 @@ import {
   Server,
 } from 'lucide-react';
 import { UserRole, FormErrors } from '../types';
-import { authApi } from '../services/apiClient';
+import { authApi } from '../lib/api';
 import { BackendConnectionModal } from './BackendConnectionModal';
 import { useTheme } from '../context/ThemeContext';
 import { THEME_SWATCHES, THEME_STORAGE_KEY, applyThemeToDocument } from '../data/themes';

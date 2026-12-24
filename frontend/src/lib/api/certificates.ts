@@ -1,5 +1,5 @@
-import { CertificateItem, CertificateSettings, CertificateTemplateStyle } from '../types';
-import { apiFetch, ApiError, readError } from './apiClient';
+import { CertificateItem, CertificateSettings, CertificateTemplateStyle } from '../../types';
+import { apiFetch, ApiError, JSON_HEADERS, readError } from './client';
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await apiFetch(path, options);
@@ -81,7 +81,7 @@ export const certificateApi = {
   ): Promise<CertificateItem[]> {
     const raw = await request<any[]>(`/events/${encodeURIComponent(eventId)}/certificates/issue`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: JSON_HEADERS,
       body: JSON.stringify({
         user_ids: userIds?.map((id) => Number(id)),
         category: category || null,
@@ -108,7 +108,7 @@ export const certificateApi = {
   async saveTemplate(eventId: string, style: CertificateTemplateStyle): Promise<CertificateTemplateStyle> {
     const raw = await request<any>(`/events/${encodeURIComponent(eventId)}/certificate-template`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ template: { style } }),
     });
     return TEMPLATE_STYLES.includes(raw?.template?.style) ? raw.template.style : style;
@@ -121,7 +121,7 @@ export const certificateApi = {
     });
     const raw = await request<any>(`/events/${encodeURIComponent(eventId)}/certificate-settings`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: JSON_HEADERS,
       body: JSON.stringify(body),
     });
     return mapBackendSettings(raw?.settings);
@@ -135,7 +135,7 @@ export const certificateApi = {
   async revoke(id: string, reason: string): Promise<CertificateItem> {
     const raw = await request<any>(`/certificates/${encodeURIComponent(id)}/revoke`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ reason }),
     });
     return mapBackendCertificate(raw);

@@ -17,7 +17,7 @@ import {
 import { DashboardRole, AuthUser, ThemeSwatch } from '../../types';
 import { THEME_STORAGE_KEY, applyThemeToDocument } from '../../data/themes';
 import { useTheme } from '../../context/ThemeContext';
-import { apiFetch, authApi } from '../../services/apiClient';
+import { apiFetch, authApi } from '../../lib/api';
 import { ChangePasswordSection } from './ChangePasswordSection';
 import {
   INVALID_EMAIL_MESSAGE,

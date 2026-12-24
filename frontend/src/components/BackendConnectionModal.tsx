@@ -23,7 +23,7 @@ import {
   getApiBaseUrl,
   setApiBaseUrl,
   authApi,
-} from '../services/apiClient';
+} from '../lib/api';
 
 interface BackendConnectionModalProps {
   isOpen: boolean;

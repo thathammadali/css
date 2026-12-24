@@ -1,11 +1,6 @@
-import { RegistrantItem, PaymentStatus, RegistrationLifecycleStatus } from '../types';
-import { apiFetch, ApiError, readError } from './apiClient';
-
-export type BackendRegistrationStatus =
-  | 'PAYMENT_PENDING'
-  | 'PAYMENT_REJECTED'
-  | 'CONFIRMED'
-  | 'CANCELLED';
+import { RegistrantItem, PaymentStatus, RegistrationLifecycleStatus } from '../../types';
+import { apiFetch, ApiError, JSON_HEADERS, readError } from './client';
+import { BackendRegistrationStatus } from './types';
 
 async function requestJson<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await apiFetch(path, options);
@@ -106,7 +101,7 @@ export const registrationApi = {
   async reject(id: string, reason: string): Promise<RegistrantItem> {
     const raw = await requestJson<any>(`/registrations/${encodeURIComponent(id)}/reject`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ reason }),
     });
     return mapBackendRegistration(raw);
@@ -115,7 +110,7 @@ export const registrationApi = {
   async setAttendance(id: string, attended: boolean): Promise<RegistrantItem> {
     const raw = await requestJson<any>(`/registrations/${encodeURIComponent(id)}/attendance`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: JSON_HEADERS,
       body: JSON.stringify({ attended }),
     });
     return mapBackendRegistration(raw);
@@ -130,7 +125,7 @@ export const registrationApi = {
       `/registrations/sessions/${encodeURIComponent(sessionId)}/attendance`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: JSON_HEADERS,
         body: JSON.stringify({
           registration_ids: registrationIds.map((id) => Number(id)),
           attended,

@@ -39,8 +39,7 @@ import { getRoleDisplayName } from './utils/roleUtils';
 import { DEMO_MODE } from './config';
 import { eventService } from './services/eventService';
 import { formService } from './services/formService';
-import { apiFetch, eventsApi, clearStoredSession, getStoredAuthToken } from './services/apiClient';
-import { registrationApi } from './services/registrationApi';
+import { apiFetch, eventsApi, registrationApi, clearStoredSession, getStoredAuthToken } from './lib/api';
 
 const STORAGE_LOGIN_KEY = 'sems_is_logged_in';
 const STORAGE_ACTIVE_SESSION_KEY = 'sems_active_session';
