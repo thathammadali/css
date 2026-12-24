@@ -1,3 +1,5 @@
+'use client';
+
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -41,10 +43,19 @@ function getInitialUnlockedMap(): Record<string, boolean> {
 }
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [activeTheme, setActiveThemeState] = useState<ThemeSwatch>(getInitialTheme);
+  const [activeTheme, setActiveThemeState] = useState<ThemeSwatch>(THEME_SWATCHES[0]);
   const [unlockedMap, setUnlockedMap] = useState<Record<string, boolean>>(getInitialUnlockedMap);
 
   const isLightMode = useMemo(() => activeTheme.mode === 'light', [activeTheme]);
+
+  // Hydrate saved theme from localStorage on client mount (prevents SSR hydration mismatch)
+  useEffect(() => {
+    const saved = getInitialTheme();
+    if (saved.id !== THEME_SWATCHES[0].id) {
+      setActiveThemeState(saved);
+    }
+    applyThemeToDocument(saved);
+  }, []);
 
   // Apply CSS custom properties and light/dark classes on documentElement whenever activeTheme changes
   useEffect(() => {

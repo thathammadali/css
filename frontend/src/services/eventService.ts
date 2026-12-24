@@ -35,7 +35,7 @@ export const eventService = {
       // Fallback to initial events
     }
 
-    if (!import.meta.env.DEV || !DEMO_MODE) return [];
+    if (process.env.NODE_ENV === 'production' || !DEMO_MODE) return [];
 
     // Initialize with verified INITIAL_EVENTS (dev demo mode only)
     return INITIAL_EVENTS.map((evt) => ({

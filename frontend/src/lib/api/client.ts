@@ -16,13 +16,13 @@ export class ApiError extends Error {
   }
 }
 
-/** Base URL: in-app override (dev tunnel modal only) first, then VITE_API_BASE_URL. No hardcoded default. */
+/** Base URL: in-app override (dev tunnel modal only) first, then NEXT_PUBLIC_API_BASE_URL. No hardcoded default. */
 export function getApiBaseUrl(): string {
-  if (import.meta.env.DEV && typeof window !== 'undefined') {
+  if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined') {
     const override = localStorage.getItem(TUNNEL_STORAGE_KEY);
     if (override && override.trim()) return override.trim().replace(/\/+$/, '');
   }
-  const envUrl = (import.meta.env.VITE_API_BASE_URL as string) || '';
+  const envUrl = process.env.NEXT_PUBLIC_API_BASE_URL || '';
   return envUrl.trim().replace(/\/+$/, '');
 }
 

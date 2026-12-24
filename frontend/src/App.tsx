@@ -1,9 +1,12 @@
+'use client';
+
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'motion/react';
 import { BackgroundGradients } from './components/BackgroundGradients';
 import { Navigation } from './components/Navigation';
@@ -46,44 +49,22 @@ const STORAGE_ACTIVE_SESSION_KEY = 'sems_active_session';
 const STORAGE_ACTIVE_TAB_KEY = 'sems_active_tab';
 const STORAGE_ACTIVE_SCREEN_KEY = 'sems_active_screen';
 
+function normalizePath(target: string): string {
+  const cleaned = target.replace(/^#/, '');
+  if (!cleaned) return '/';
+  return cleaned.startsWith('/') ? cleaned : `/${cleaned}`;
+}
+
 export default function App() {
-  // User auth state with lazy initializers from sessionStorage (survives F5, not a closed tab)
-  const [user, setUser] = useState<AuthUser | null>(() => {
-    try {
-      const savedSession = sessionStorage.getItem(STORAGE_ACTIVE_SESSION_KEY);
-      const isLoggedIn = sessionStorage.getItem(STORAGE_LOGIN_KEY) === 'true';
-      if (isLoggedIn && savedSession) {
-        const parsedUser: AuthUser = JSON.parse(savedSession);
-        if (parsedUser && (parsedUser.email || parsedUser.primaryEmail)) {
-          if (!DEMO_MODE && !parsedUser.isBackendConnected) return null;
-          if (parsedUser.isBackendConnected && !getStoredAuthToken()) return null;
-          return parsedUser;
-        }
-      }
-    } catch {
-      // safe fallback
-    }
-    return null;
-  });
+  const router = useRouter();
+  const pathname = usePathname() || '/';
 
-  const [currentRole, setCurrentRole] = useState<DashboardRole>(() => {
-    try {
-      const savedSession = sessionStorage.getItem(STORAGE_ACTIVE_SESSION_KEY);
-      const isLoggedIn = sessionStorage.getItem(STORAGE_LOGIN_KEY) === 'true';
-      if (isLoggedIn && savedSession) {
-        const parsedUser: AuthUser = JSON.parse(savedSession);
-        if (parsedUser && (parsedUser.email || parsedUser.primaryEmail)) {
-          if (!parsedUser.isBackendConnected || !getStoredAuthToken()) return 'guest';
-          return (parsedUser.role as DashboardRole) || 'guest';
-        }
-      }
-    } catch {
-      // safe fallback
-    }
-    return 'guest';
-  });
+  // Hydrate client-only storage in useEffect to prevent Next.js SSR hydration mismatches
+  const [hasHydrated, setHasHydrated] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [currentRole, setCurrentRole] = useState<DashboardRole>('guest');
 
-  // Main screen routing (Synchronized with window.location.hash)
+  // Main screen routing (synchronized with Next.js App Router pathname)
   const [currentScreen, setCurrentScreen] = useState<Screen>('login');
   const [currentTab, setCurrentTab] = useState<NavTab>('home');
   const [targetSessionId, setTargetSessionId] = useState<string | null>(null);
@@ -99,7 +80,29 @@ export default function App() {
   const { activeTheme, setTheme } = useTheme();
 
   // Authoritative Event hierarchy state: Event -> Multiple Sessions
-  const [events, setEvents] = useState<EventItem[]>(() => eventService.getEvents());
+  const [events, setEvents] = useState<EventItem[]>([]);
+
+  useEffect(() => {
+    try {
+      const savedSession = sessionStorage.getItem(STORAGE_ACTIVE_SESSION_KEY);
+      const isLoggedIn = sessionStorage.getItem(STORAGE_LOGIN_KEY) === 'true';
+      if (isLoggedIn && savedSession) {
+        const parsedUser: AuthUser = JSON.parse(savedSession);
+        if (parsedUser && (parsedUser.email || parsedUser.primaryEmail)) {
+          const validBackend = parsedUser.isBackendConnected && Boolean(getStoredAuthToken());
+          if (validBackend || (DEMO_MODE && !parsedUser.isBackendConnected)) {
+            setUser(parsedUser);
+            setCurrentRole(validBackend ? ((parsedUser.role as DashboardRole) || 'guest') : 'guest');
+          }
+        }
+      }
+    } catch {
+      // safe fallback
+    }
+    setEvents(eventService.getEvents());
+    setFormConfig(formService.getActiveForm());
+    setHasHydrated(true);
+  }, []);
 
   // Live events from the backend. Re-runs on login/logout, when the tab regains focus, and every 60 s.
   useEffect(() => {
@@ -143,7 +146,7 @@ export default function App() {
   const [certificates, setCertificates] = useState<CertificateItem[]>([]);
 
   // Dynamic Registration Form Configuration configured by Head/Admin (Preserved across versions)
-  const [formConfig, setFormConfig] = useState<RegistrationFormConfig>(() => formService.getActiveForm());
+  const [formConfig, setFormConfig] = useState<RegistrationFormConfig>(DEFAULT_REGISTRATION_FORM);
 
   const reloadRegistrants = useCallback(async () => {
     if (!user?.isBackendConnected || !getStoredAuthToken()) {
@@ -177,231 +180,207 @@ export default function App() {
   }, [reloadRegistrants]);
 
 
-  // Map navigation tabs to hash routes
+  // Map navigation tabs to App Router paths
   const tabToHash = (tab: NavTab): string => {
     switch (tab) {
       case 'home':
-        return '#/home';
+        return '/home';
       case 'sessions':
-        return '#/sessions';
+        return '/sessions';
       case 'registrants':
       case 'reviews':
-        return '#/registrants';
+        return '/registrants';
       case 'form-builder':
-        return '#/form-builder';
+        return '/form-builder';
       case 'certificates':
-        return targetCertificateId ? `#/certificates/${targetCertificateId}` : '#/certificates';
+        return targetCertificateId ? `/certificates/${targetCertificateId}` : '/certificates';
       case 'users':
-        return '#/users';
+        return '/users';
       case 'profile':
-        return '#/profile';
+        return '/profile';
       case 'about':
-        return '#/about';
+        return '/about';
       default:
-        return '#/home';
+        return '/home';
     }
   };
 
-  const navigate = (newHash: string) => {
-    if (window.location.hash !== newHash) {
-      window.location.hash = newHash;
-    } else {
-      syncRouteFromHash(newHash);
-    }
-  };
-
-  // Synchronize route state from URL hash
-  const syncRouteFromHash = useCallback(
-    (hashString?: string) => {
-      const rawHash =
-        hashString !== undefined
-          ? hashString
-          : typeof window !== 'undefined'
-          ? window.location.hash
-          : '';
-      const route = parseHash(rawHash);
-      const path = route.path;
-      const isLoggedIn = Boolean(user?.isLoggedIn);
-
-      // Root path '/' or empty hash
-      if (path === '/' || path === '') {
-        if (isLoggedIn) {
-          setCurrentScreen('dashboard');
-          setCurrentTab('home');
-          if (window.location.hash !== '#/home' && window.location.hash !== '#/') {
-            window.location.replace('#/home');
-          }
-        } else {
-          setCurrentScreen('login');
-          if (window.location.hash !== '#/login') {
-            window.location.replace('#/login');
-          }
-        }
-        return;
+  const navigate = useCallback(
+    (target: string) => {
+      const nextPath = normalizePath(target);
+      if (pathname !== nextPath) {
+        router.push(nextPath);
       }
-
-      // Check protection for logged-out users: save return destination and send to login without history trap
-      if (isRouteProtected(path) && !isLoggedIn) {
-        try {
-          sessionStorage.setItem('sems_return_url', rawHash || `/#${path}`);
-        } catch {
-          // Safe fallback
-        }
-        setCurrentScreen('login');
-        if (window.location.hash !== '#/login') {
-          window.location.replace('#/login');
-        }
-        return;
-      }
-
-      // Public routes
-      if (path === '/login') {
-        if (isLoggedIn) {
-          setCurrentScreen('dashboard');
-          setCurrentTab('home');
-          window.location.replace('#/home');
-        } else {
-          setCurrentScreen('login');
-        }
-        return;
-      }
-
-      if (path === '/signup') {
-        if (isLoggedIn) {
-          setCurrentScreen('dashboard');
-          setCurrentTab('home');
-          window.location.replace('#/home');
-        } else {
-          setCurrentScreen('signup');
-        }
-        return;
-      }
-
-      if (path === '/about' || path === '/landing') {
-        if (isLoggedIn) {
-          setCurrentScreen('dashboard');
-          setCurrentTab('about');
-        } else {
-          setCurrentScreen('about');
-        }
-        return;
-      }
-
-      if (path === '/events' || path.startsWith('/events/')) {
-        const eId = route.params.eventId || null;
-        setTargetEventId(eId);
-        if (isLoggedIn) {
-          setCurrentScreen('dashboard');
-          setCurrentTab('sessions');
-        } else {
-          setCurrentScreen('sessions');
-        }
-        return;
-      }
-
-      if (path === '/sessions' || path.startsWith('/sessions/')) {
-        const sId = route.params.sessionId || null;
-        setTargetSessionId(sId);
-        if (isLoggedIn) {
-          setCurrentScreen('dashboard');
-          setCurrentTab('sessions');
-        } else {
-          setCurrentScreen('sessions');
-        }
-        return;
-      }
-
-      if (path.startsWith('/verify/')) {
-        const certCode = route.params.certificateId || null;
-        setTargetCertificateId(certCode);
-        setIsVerifyMode(true);
-        if (isLoggedIn) {
-          setCurrentScreen('dashboard');
-          setCurrentTab('certificates');
-        } else {
-          setCurrentScreen('verify');
-        }
-        return;
-      }
-
-      // Authenticated Dashboard Routes
-      setCurrentScreen('dashboard');
-
-      // Enforce role-based access for privileged routes (preventing unauthorized tab access)
-      const requiredRole = getRequiredRoleForRoute(path);
-      if (requiredRole) {
-        if (requiredRole === 'super_admin' && currentRole !== 'super_admin') {
-          setCurrentTab('home');
-          showNotification('Access Denied: Super Administrator privileges required.');
-          window.location.replace('#/home');
-          return;
-        }
-        if (requiredRole === 'admin' && currentRole !== 'admin' && currentRole !== 'super_admin') {
-          setCurrentTab('home');
-          showNotification('Access Denied: Administrator privileges required.');
-          window.location.replace('#/home');
-          return;
-        }
-      }
-
-      if (path === '/home' || path === '/dashboard') {
-        setCurrentTab('home');
-        return;
-      }
-
-      if (path === '/certificates' || path.startsWith('/certificates/')) {
-        const certId = route.params.certificateId || null;
-        setTargetCertificateId(certId);
-        setIsVerifyMode(false);
-        setCurrentTab('certificates');
-        return;
-      }
-
-      if (path === '/profile') {
-        setCurrentTab('profile');
-        return;
-      }
-
-      if (path === '/registrants') {
-        setCurrentTab('registrants');
-        return;
-      }
-
-      if (path === '/form-builder') {
-        setCurrentTab('form-builder');
-        return;
-      }
-
-      if (path === '/users') {
-        setCurrentTab('users');
-        return;
-      }
-
-      if (path === '/reviews') {
-        setCurrentTab('registrants');
-        window.location.replace('#/registrants');
-        return;
-      }
-
-      // Fallback
-      setCurrentTab('home');
     },
-    [user?.isLoggedIn, currentRole]
+    [pathname, router]
   );
 
-  // Listen to hashchange events for browser Back/Forward navigation and initial URL sync
+  // Synchronize route state from Next.js App Router pathname
   useEffect(() => {
-    const handleHashChange = () => {
-      syncRouteFromHash(window.location.hash);
-    };
+    if (!hasHydrated) return;
+    const route = parseHash(pathname);
+    const path = route.path;
+    const isLoggedIn = Boolean(user?.isLoggedIn);
 
-    window.addEventListener('hashchange', handleHashChange);
-    syncRouteFromHash(window.location.hash);
+    // Root path '/'
+    if (path === '/' || path === '') {
+      if (isLoggedIn) {
+        setCurrentScreen('dashboard');
+        setCurrentTab('home');
+        router.replace('/home');
+      } else {
+        setCurrentScreen('login');
+        router.replace('/login');
+      }
+      return;
+    }
 
-    return () => {
-      window.removeEventListener('hashchange', handleHashChange);
-    };
-  }, [syncRouteFromHash]);
+    // Check protection for logged-out users: save return destination and send to login
+    if (isRouteProtected(path) && !isLoggedIn) {
+      try {
+        sessionStorage.setItem('sems_return_url', path);
+      } catch {
+        // Safe fallback
+      }
+      setCurrentScreen('login');
+      if (path !== '/login') {
+        router.replace('/login');
+      }
+      return;
+    }
+
+    // Public routes
+    if (path === '/login') {
+      if (isLoggedIn) {
+        setCurrentScreen('dashboard');
+        setCurrentTab('home');
+        router.replace('/home');
+      } else {
+        setCurrentScreen('login');
+      }
+      return;
+    }
+
+    if (path === '/signup') {
+      if (isLoggedIn) {
+        setCurrentScreen('dashboard');
+        setCurrentTab('home');
+        router.replace('/home');
+      } else {
+        setCurrentScreen('signup');
+      }
+      return;
+    }
+
+    if (path === '/about' || path === '/landing') {
+      if (isLoggedIn) {
+        setCurrentScreen('dashboard');
+        setCurrentTab('about');
+      } else {
+        setCurrentScreen('about');
+      }
+      return;
+    }
+
+    if (path === '/events' || path.startsWith('/events/')) {
+      const eId = route.params.eventId || null;
+      setTargetEventId(eId);
+      if (isLoggedIn) {
+        setCurrentScreen('dashboard');
+        setCurrentTab('sessions');
+      } else {
+        setCurrentScreen('sessions');
+      }
+      return;
+    }
+
+    if (path === '/sessions' || path.startsWith('/sessions/')) {
+      const sId = route.params.sessionId || null;
+      setTargetSessionId(sId);
+      if (isLoggedIn) {
+        setCurrentScreen('dashboard');
+        setCurrentTab('sessions');
+      } else {
+        setCurrentScreen('sessions');
+      }
+      return;
+    }
+
+    if (path.startsWith('/verify/')) {
+      const certCode = route.params.certificateId || null;
+      setTargetCertificateId(certCode);
+      setIsVerifyMode(true);
+      if (isLoggedIn) {
+        setCurrentScreen('dashboard');
+        setCurrentTab('certificates');
+      } else {
+        setCurrentScreen('verify');
+      }
+      return;
+    }
+
+    // Authenticated Dashboard Routes
+    setCurrentScreen('dashboard');
+
+    // Enforce role-based access for privileged routes
+    const requiredRole = getRequiredRoleForRoute(path);
+    if (requiredRole) {
+      if (requiredRole === 'super_admin' && currentRole !== 'super_admin') {
+        setCurrentTab('home');
+        showNotification('Access Denied: Super Administrator privileges required.');
+        router.replace('/home');
+        return;
+      }
+      if (requiredRole === 'admin' && currentRole !== 'admin' && currentRole !== 'super_admin') {
+        setCurrentTab('home');
+        showNotification('Access Denied: Administrator privileges required.');
+        router.replace('/home');
+        return;
+      }
+    }
+
+    if (path === '/home' || path === '/dashboard') {
+      setCurrentTab('home');
+      return;
+    }
+
+    if (path === '/certificates' || path.startsWith('/certificates/')) {
+      const certId = route.params.certificateId || null;
+      setTargetCertificateId(certId);
+      setIsVerifyMode(false);
+      setCurrentTab('certificates');
+      return;
+    }
+
+    if (path === '/profile') {
+      setCurrentTab('profile');
+      return;
+    }
+
+    if (path === '/registrants') {
+      setCurrentTab('registrants');
+      return;
+    }
+
+    if (path === '/form-builder') {
+      setCurrentTab('form-builder');
+      return;
+    }
+
+    if (path === '/users') {
+      setCurrentTab('users');
+      return;
+    }
+
+    if (path === '/reviews') {
+      setCurrentTab('registrants');
+      router.replace('/registrants');
+      return;
+    }
+
+    // Fallback
+    setCurrentTab('home');
+  }, [hasHydrated, pathname, user?.isLoggedIn, currentRole, router]);
 
   // Track active tab and screen in localStorage for refresh preservation
   useEffect(() => {
@@ -526,13 +505,16 @@ export default function App() {
         : `Signed in as ${authUser.name} (${roleDisplayName})`
     );
 
-    // Return to preserved protected route if exists, otherwise #/home
-    let target = '#/home';
+    // Return to preserved protected route if exists, otherwise /home
+    let target = '/home';
     try {
       const returnUrl = sessionStorage.getItem('sems_return_url');
-      if (returnUrl && returnUrl !== '#/login' && returnUrl !== '#/signup') {
-        sessionStorage.removeItem('sems_return_url');
-        target = returnUrl;
+      if (returnUrl) {
+        const normalized = normalizePath(returnUrl);
+        if (normalized !== '/login' && normalized !== '/signup') {
+          sessionStorage.removeItem('sems_return_url');
+          target = normalized;
+        }
       }
     } catch {
       // Safe fallback
@@ -603,14 +585,13 @@ export default function App() {
 
   const handleOpenAuth = (mode: 'login' | 'signup' = 'login') => {
     try {
-      const currentHash = window.location.hash;
-      if (currentHash && currentHash !== '#/login' && currentHash !== '#/signup') {
-        sessionStorage.setItem('sems_return_url', currentHash);
+      if (pathname && pathname !== '/login' && pathname !== '/signup') {
+        sessionStorage.setItem('sems_return_url', pathname);
       }
     } catch {
       // Safe fallback
     }
-    navigate(mode === 'signup' ? '#/signup' : '#/login');
+    navigate(mode === 'signup' ? '/signup' : '/login');
   };
 
   // Registered session IDs for the active user (dynamically matched to user's identity)

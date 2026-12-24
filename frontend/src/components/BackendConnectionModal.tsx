@@ -157,7 +157,7 @@ export const BackendConnectionModal: React.FC<BackendConnectionModalProps> = ({
         <form onSubmit={handleSaveTunnelUrl} className="p-4 rounded-xl bg-slate-50 dark:bg-[#070B14] border border-slate-200 dark:border-[#1E2E48] space-y-3">
           <div className="flex items-center justify-between">
             <label htmlFor="tunnel-url-input" className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-              2. Public Tunnel URL (VITE_API_BASE_URL)
+              2. Public Tunnel URL (NEXT_PUBLIC_API_BASE_URL)
             </label>
             {isConnected !== null && (
               <span

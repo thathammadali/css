@@ -1,9 +1,12 @@
+'use client';
+
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
 
 import React, { useState, useEffect } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   SessionItem,
   EventItem,
@@ -61,6 +64,8 @@ export const SessionsManager: React.FC<SessionsManagerProps> = ({
   initialSelectedEventId,
   initialSubScreen,
 }) => {
+  const router = useRouter();
+  const pathname = usePathname() || '/';
   const [subScreen, setSubScreen] = useState<SessionsSubScreen>(
     initialSubScreen || (initialSelectedSessionId ? 'detail' : 'events')
   );
@@ -116,8 +121,8 @@ export const SessionsManager: React.FC<SessionsManagerProps> = ({
       setSelectedEventId(session.eventId);
     }
     setSubScreen('detail');
-    if (window.location.hash !== `#/sessions/${session.id}`) {
-      window.location.hash = `#/sessions/${session.id}`;
+    if (pathname !== `/sessions/${session.id}`) {
+      router.push(`/sessions/${session.id}`);
     }
   };
 
@@ -263,8 +268,8 @@ export const SessionsManager: React.FC<SessionsManagerProps> = ({
       onUpdateEvents(eventService.getEvents());
       onNotify(`Session "${session.title}" deleted.`);
       setSelectedSessionId(null);
-      if (window.location.hash.startsWith('#/sessions/')) {
-        window.location.hash = '#/sessions';
+      if (pathname.startsWith('/sessions/')) {
+        router.push('/sessions');
       }
       setSubScreen(session.eventId ? 'event-detail' : 'list');
     } catch (error: any) {
@@ -387,8 +392,8 @@ export const SessionsManager: React.FC<SessionsManagerProps> = ({
           setSubScreen('event-detail');
         }}
         onBack={() => {
-          if (window.location.hash.startsWith('#/sessions/')) {
-            window.location.hash = '#/sessions';
+          if (pathname.startsWith('/sessions/')) {
+            router.push('/sessions');
           }
           if (selectedEventId) {
             setSubScreen('event-detail');

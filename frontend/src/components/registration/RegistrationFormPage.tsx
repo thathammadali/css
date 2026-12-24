@@ -784,7 +784,7 @@ export const RegistrationFormPage: React.FC<RegistrationFormPageProps> = ({
               {isStudent && accountRoll === '' && (
                 <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200">
                   Add your roll number in your{' '}
-                  <a href="#/profile" className="underline font-medium text-amber-100">
+                  <a href="/profile" className="underline font-medium text-amber-100">
                     profile
                   </a>{' '}
                   before registering.

@@ -59,7 +59,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [tunnelLive, setTunnelLive] = useState<boolean | null>(null);
 
   useEffect(() => {
-    if (!import.meta.env.DEV) return;
+    if (process.env.NODE_ENV === 'production') return;
     let mounted = true;
     authApi.checkHealth().then((res) => {
       if (mounted) {
@@ -337,7 +337,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             <span>About</span>
           </button>
 
-          {import.meta.env.DEV && (
+          {process.env.NODE_ENV !== 'production' && (
             <>
           <button
             type="button"
@@ -934,7 +934,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         </div>
       </div>
 
-      {import.meta.env.DEV && (
+      {process.env.NODE_ENV !== 'production' && (
       <BackendConnectionModal
         isOpen={showTunnelModal}
         onClose={() => setShowTunnelModal(false)}

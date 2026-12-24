@@ -73,7 +73,7 @@ export const authApi = {
     }
 
     setStoredAuthToken(null);
-    if (!import.meta.env.DEV || !DEMO_MODE) {
+    if (process.env.NODE_ENV === 'production' || !DEMO_MODE) {
       return { success: false, error: 'Cannot reach the server. Please try again in a moment.' };
     }
     const localAuth = userService.authenticate(normalizedEmail, password);
@@ -134,7 +134,7 @@ export const authApi = {
       return { success: true, user, isBackendConnected: true };
     }
 
-    if (!import.meta.env.DEV || !DEMO_MODE) {
+    if (process.env.NODE_ENV === 'production' || !DEMO_MODE) {
       return { success: false, error: 'Cannot reach the server. Please try again in a moment.' };
     }
     const registered = userService.registerUser(params);

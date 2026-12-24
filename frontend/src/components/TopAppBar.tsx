@@ -147,7 +147,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
         </div>
 
         {/* Offline / Mock Mode vs Live Backend Badge */}
-        {import.meta.env.DEV && isLoggedIn && (
+        {process.env.NODE_ENV !== 'production' && isLoggedIn && (
           <div className="hidden sm:flex items-center ml-1 sm:ml-3 shrink-0">
             {!isBackendConnected ? (
               <span
@@ -193,7 +193,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
           </span>
         </button>
 
-        {import.meta.env.DEV && (
+        {process.env.NODE_ENV !== 'production' && (
         <button
           type="button"
           onClick={() => setShowTunnelModal(true)}
@@ -409,7 +409,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
                     {userEmail}
                   </div>
                 )}
-                {import.meta.env.DEV && isLoggedIn && (
+                {process.env.NODE_ENV !== 'production' && isLoggedIn && (
                   <div className="mt-1.5 pt-1 border-t border-white/[0.08]">
                     {!isBackendConnected ? (
                       <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/35">
@@ -476,7 +476,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
       </div>
     </header>
 
-    {import.meta.env.DEV && (
+    {process.env.NODE_ENV !== 'production' && (
       <BackendConnectionModal
         isOpen={showTunnelModal}
         onClose={() => setShowTunnelModal(false)}

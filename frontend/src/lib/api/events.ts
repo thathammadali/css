@@ -66,7 +66,7 @@ export const eventsApi = {
   async getEvents(filters?: EventFilters): Promise<EventItem[]> {
     const live = await this.fetchLive(filters);
     if (live) return live;
-    if (import.meta.env.DEV && DEMO_MODE) {
+    if (process.env.NODE_ENV !== 'production' && DEMO_MODE) {
       try {
         const stored = localStorage.getItem('sems_events_data');
         if (stored) {
