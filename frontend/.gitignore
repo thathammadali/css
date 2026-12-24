@@ -7,5 +7,7 @@ coverage/
 .DS_Store
 *.log
 next-env.d.ts
+*.tsbuildinfo
+AGENTS.md
 .env*
 !.env.example

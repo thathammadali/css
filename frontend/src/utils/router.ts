@@ -67,6 +67,9 @@ export function isRouteProtected(path: string): boolean {
     path === '/login' ||
     path === '/signup' ||
     path === '/about' ||
+    path === '/landing' ||
+    path === '/home' ||
+    path === '/dashboard' ||
     path === '/events' ||
     path.startsWith('/events/') ||
     path === '/sessions' ||

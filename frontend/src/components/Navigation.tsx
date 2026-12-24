@@ -47,27 +47,16 @@ export const Navigation: React.FC<NavigationProps> = ({
 }) => {
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
 
-  // Determine tabs dynamically based on user role (strictly separated for Guest vs Student vs Admins)
+  // Determine tabs dynamically based on auth state and user role
   const getNavItems = (): NavItemConfig[] => {
-    switch (currentRole) {
-      case 'guest':
-        if (isLoggedIn) {
-          return [
-            { id: 'home', label: 'Dashboard', icon: Home },
-            { id: 'sessions', label: 'Sessions', icon: Calendar },
-            { id: 'registrants', label: 'My Registrations', icon: FileCheck2 },
-            { id: 'certificates', label: 'My Certificates', icon: Award },
-            { id: 'profile', label: 'Profile', icon: User },
-            { id: 'about', label: 'About', icon: Info },
-          ];
-        }
-        return [
-          { id: 'home', label: 'Dashboard', icon: Home },
-          { id: 'sessions', label: 'Sessions', icon: Calendar },
-          { id: 'certificates', label: 'Verify Credential', icon: Award },
-          { id: 'about', label: 'About', icon: Info },
-        ];
+    if (!isLoggedIn) {
+      return [
+        { id: 'home', label: 'Dashboard', icon: Home },
+        { id: 'sessions', label: 'Sessions', icon: Calendar },
+      ];
+    }
 
+    switch (currentRole) {
       case 'student':
         return [
           { id: 'home', label: 'Dashboard', icon: Home },
@@ -89,7 +78,6 @@ export const Navigation: React.FC<NavigationProps> = ({
         ];
 
       case 'super_admin':
-      default:
         return [
           { id: 'home', label: 'Overview', icon: Home },
           { id: 'sessions', label: 'Sessions', icon: Calendar },
@@ -98,6 +86,12 @@ export const Navigation: React.FC<NavigationProps> = ({
           { id: 'users', label: 'Users & Roles', icon: ShieldCheck },
           { id: 'profile', label: 'Profile', icon: User },
           { id: 'about', label: 'About', icon: Info },
+        ];
+
+      default:
+        return [
+          { id: 'home', label: 'Dashboard', icon: Home },
+          { id: 'sessions', label: 'Sessions', icon: Calendar },
         ];
     }
   };

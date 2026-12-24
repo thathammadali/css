@@ -65,7 +65,7 @@ export default function App() {
   const [currentRole, setCurrentRole] = useState<DashboardRole>('guest');
 
   // Main screen routing (synchronized with Next.js App Router pathname)
-  const [currentScreen, setCurrentScreen] = useState<Screen>('login');
+  const [currentScreen, setCurrentScreen] = useState<Screen>('about');
   const [currentTab, setCurrentTab] = useState<NavTab>('home');
   const [targetSessionId, setTargetSessionId] = useState<string | null>(null);
   const [targetEventId, setTargetEventId] = useState<string | null>(null);
@@ -229,8 +229,8 @@ export default function App() {
         setCurrentTab('home');
         router.replace('/home');
       } else {
-        setCurrentScreen('login');
-        router.replace('/login');
+        // State 1: Not signed in, not exploring -> land directly on About page (never login)
+        setCurrentScreen('about');
       }
       return;
     }
@@ -285,24 +285,16 @@ export default function App() {
     if (path === '/events' || path.startsWith('/events/')) {
       const eId = route.params.eventId || null;
       setTargetEventId(eId);
-      if (isLoggedIn) {
-        setCurrentScreen('dashboard');
-        setCurrentTab('sessions');
-      } else {
-        setCurrentScreen('sessions');
-      }
+      setCurrentScreen('dashboard');
+      setCurrentTab('sessions');
       return;
     }
 
     if (path === '/sessions' || path.startsWith('/sessions/')) {
       const sId = route.params.sessionId || null;
       setTargetSessionId(sId);
-      if (isLoggedIn) {
-        setCurrentScreen('dashboard');
-        setCurrentTab('sessions');
-      } else {
-        setCurrentScreen('sessions');
-      }
+      setCurrentScreen('dashboard');
+      setCurrentTab('sessions');
       return;
     }
 
@@ -715,15 +707,16 @@ export default function App() {
         </div>
       )}
 
-      {/* 3. SCREEN: STANDALONE ABOUT (When user clicks "About") */}
+      {/* 3. SCREEN: STANDALONE ABOUT (Landing page when not signed in) */}
       {(currentScreen === 'about' || currentScreen === 'landing') && (
         <div className="relative min-h-[100dvh] w-full bg-[var(--bg-start)] text-white">
           <BackgroundGradients />
           <div className="relative z-10">
             <AboutAppPage
-              onNavigateToLogin={() => navigate('#/login')}
-              onNavigateToSignup={() => navigate('#/signup')}
-              onExploreAsGuest={() => navigate('#/sessions')}
+              isLoggedIn={false}
+              onNavigateToLogin={() => navigate('/login')}
+              onNavigateToSignup={() => navigate('/signup')}
+              onExploreAsGuest={() => navigate('/home')}
             />
           </div>
         </div>
@@ -1053,9 +1046,11 @@ export default function App() {
               transition={{ duration: 0.15 }}
             >
               <AboutAppPage
+                isLoggedIn={Boolean(user?.isLoggedIn)}
                 onNavigateToLogin={() => handleOpenAuth('login')}
                 onNavigateToSignup={() => handleOpenAuth('signup')}
-                onExploreAsGuest={() => navigate('#/home')}
+                onExploreAsGuest={() => navigate('/home')}
+                onGoToDashboard={() => navigate('/home')}
               />
             </motion.div>
           )}

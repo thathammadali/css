@@ -103,17 +103,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       const trimmedName = name.trim();
       if (!isValidName(trimmedName)) newErrors.name = INVALID_NAME_MESSAGE;
 
-      // Student-specific signup fields
+      // Optional student-specific signup fields (only validate roll number format if provided)
       if (accountType === 'student') {
         const trimmedRoll = rollNumber.trim();
-        if (!isValidRollNumber(trimmedRoll)) newErrors.rollNumber = INVALID_ROLL_NUMBER_MESSAGE;
-        if (!department.trim()) {
-          newErrors.department = 'Academic department is required.';
-        }
-      } else if (accountType === 'guest') {
-        const trimmedAff = affiliation.trim();
-        if (!trimmedAff) {
-          newErrors.affiliation = 'Company, university, or organization affiliation is required.';
+        if (trimmedRoll && !isValidRollNumber(trimmedRoll)) {
+          newErrors.rollNumber = INVALID_ROLL_NUMBER_MESSAGE;
         }
       }
     }
@@ -580,7 +574,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       : 'text-white/60 hover:text-white'
                   }`}
                 >
-                  🌐 Guest Participant
+                  External / Alumni
                 </button>
               </div>
             )}
@@ -637,7 +631,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       htmlFor="auth-roll"
                       className="block font-inter text-[12px] text-white/90"
                     >
-                      Roll Number / Reg ID <span className="text-rose-400">*</span>
+                      Roll Number / Reg ID (Optional)
                     </label>
                     <input
                       id="auth-roll"
@@ -662,7 +656,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       htmlFor="auth-dept"
                       className="block font-inter text-[12px] text-white/90"
                     >
-                      Department <span className="text-rose-400">*</span>
+                      Department (Optional)
                     </label>
                     <input
                       id="auth-dept"
@@ -689,7 +683,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     htmlFor="auth-affiliation"
                     className="block font-inter text-[12px] text-white/90"
                   >
-                    Organization / Company Affiliation <span className="text-rose-400">*</span>
+                    Organization / Affiliation (Optional)
                   </label>
                   <input
                     id="auth-affiliation"

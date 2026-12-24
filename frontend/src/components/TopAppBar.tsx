@@ -347,6 +347,16 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
           )}
         </div>
 
+        {!isLoggedIn ? (
+          <button
+            id="btn-topbar-sign-in"
+            type="button"
+            onClick={onOpenAuth}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--primary-accent)] hover:brightness-110 text-white text-xs font-inter font-semibold transition-all shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-accent)]"
+          >
+            <span>Sign in</span>
+          </button>
+        ) : (
         <div className="relative" ref={profileRef}>
           <button
             id="btn-profile-avatar"
@@ -365,11 +375,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
                 background: 'linear-gradient(135deg, var(--primary-accent) 0%, rgba(var(--primary-accent-rgb), 0.7) 100%)',
               }}
             >
-              {currentRole === 'guest' ? (
-                <User className="w-4 h-4 text-white" />
-              ) : (
-                userName.charAt(0).toUpperCase()
-              )}
+              {userName.charAt(0).toUpperCase()}
             </div>
             <span
               className="hidden sm:inline font-inter text-xs font-medium capitalize"
@@ -472,6 +478,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
             </div>
           )}
         </div>
+        )}
       </div>
       </div>
     </header>

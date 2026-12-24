@@ -17,16 +17,22 @@ import {
 import { SemsLogo } from './SemsLogo';
 
 interface AboutAppPageProps {
+  isLoggedIn?: boolean;
   onNavigateToLogin: () => void;
   onNavigateToSignup: () => void;
   onExploreAsGuest: () => void;
+  onGoToDashboard?: () => void;
 }
 
 export const AboutAppPage: React.FC<AboutAppPageProps> = ({
+  isLoggedIn = false,
   onNavigateToLogin,
   onNavigateToSignup,
   onExploreAsGuest,
+  onGoToDashboard,
 }) => {
+  const handleGoToDashboard = onGoToDashboard || onExploreAsGuest;
+
   return (
     <div
       id="about-app-page"
@@ -37,31 +43,35 @@ export const AboutAppPage: React.FC<AboutAppPageProps> = ({
         <SemsLogo />
 
         <div className="flex items-center gap-2 sm:gap-3">
-          <button
-            type="button"
-            onClick={onExploreAsGuest}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.12] text-xs font-inter text-[var(--text-secondary)] hover:text-white transition-all cursor-pointer"
-          >
-            <span>Guest Catalog</span>
-          </button>
+          {isLoggedIn ? (
+            <button
+              type="button"
+              onClick={handleGoToDashboard}
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[var(--primary-accent)] hover:brightness-110 text-xs font-inter font-medium text-white transition-all shadow-md cursor-pointer"
+            >
+              <span>Go to dashboard</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onExploreAsGuest}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.12] text-xs font-inter text-[var(--text-secondary)] hover:text-white transition-all cursor-pointer"
+              >
+                <span>Explore as guest</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={onNavigateToLogin}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.16] text-xs font-inter text-white transition-all cursor-pointer"
-          >
-            <LogIn className="w-3.5 h-3.5" />
-            <span>Sign in</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onNavigateToSignup}
-            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[var(--primary-accent)] hover:brightness-110 text-xs font-inter font-medium text-white transition-all shadow-md cursor-pointer"
-          >
-            <UserPlus className="w-3.5 h-3.5" />
-            <span>Sign up</span>
-          </button>
+              <button
+                type="button"
+                onClick={onNavigateToLogin}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[var(--primary-accent)] hover:brightness-110 text-xs font-inter font-medium text-white transition-all shadow-md cursor-pointer"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>Sign in</span>
+              </button>
+            </>
+          )}
         </div>
       </header>
 
@@ -73,7 +83,7 @@ export const AboutAppPage: React.FC<AboutAppPageProps> = ({
         <section className="text-center max-w-4xl mx-auto pt-2 sm:pt-6 space-y-6">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.08] border border-white/[0.16] text-[12px] font-inter text-[var(--primary-accent)] backdrop-blur-sm shadow-sm">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Campus Society Portal • Term 2024–2025</span>
+            <span>Campus Society Portal</span>
           </div>
 
           <div className="space-y-3">
@@ -89,63 +99,48 @@ export const AboutAppPage: React.FC<AboutAppPageProps> = ({
 
           {/* Action Button CTA Group */}
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 pt-2">
-            <button
-              id="landing-btn-get-started"
-              type="button"
-              onClick={onNavigateToSignup}
-              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[var(--primary-accent)] hover:brightness-110 text-white font-inter font-semibold text-sm transition-all shadow-lg shadow-[var(--primary-accent)]/20 cursor-pointer active:scale-95"
-            >
-              <UserPlus className="w-4 h-4" />
-              <span>Get started / Sign up</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
+            {isLoggedIn ? (
+              <button
+                id="landing-btn-go-to-dashboard"
+                type="button"
+                onClick={handleGoToDashboard}
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[var(--primary-accent)] hover:brightness-110 text-white font-inter font-semibold text-sm transition-all shadow-lg shadow-[var(--primary-accent)]/20 cursor-pointer active:scale-95"
+              >
+                <span>Go to dashboard</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            ) : (
+              <>
+                <button
+                  id="landing-btn-get-started"
+                  type="button"
+                  onClick={onNavigateToSignup}
+                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[var(--primary-accent)] hover:brightness-110 text-white font-inter font-semibold text-sm transition-all shadow-lg shadow-[var(--primary-accent)]/20 cursor-pointer active:scale-95"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  <span>Get started</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
 
-            <button
-              id="landing-btn-sign-in"
-              type="button"
-              onClick={onNavigateToLogin}
-              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.16] text-white font-inter font-medium text-sm transition-all backdrop-blur-sm cursor-pointer active:scale-95"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>Sign in</span>
-            </button>
+                <button
+                  id="landing-btn-sign-in"
+                  type="button"
+                  onClick={onNavigateToLogin}
+                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.16] text-white font-inter font-medium text-sm transition-all backdrop-blur-sm cursor-pointer active:scale-95"
+                >
+                  <LogIn className="w-4 h-4" />
+                  <span>Sign in</span>
+                </button>
 
-            <button
-              type="button"
-              onClick={onExploreAsGuest}
-              className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] text-[var(--text-secondary)] hover:text-white font-inter font-medium text-sm transition-all cursor-pointer active:scale-95"
-            >
-              <span>Explore as Guest</span>
-            </button>
-          </div>
-        </section>
-
-        {/* ========================================================
-            KEY IMPACT METRICS BANNER
-           ======================================================== */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="glass-panel p-5 rounded-2xl text-center">
-            <span className="block font-poppins font-bold text-2xl sm:text-3xl text-white">4</span>
-            <span className="block font-inter text-xs text-[var(--text-secondary)] mt-1">Authoritative Roles</span>
-            <span className="block font-inter text-[11px] text-[var(--text-sec-70)] mt-0.5">Super Admin, Admin, Student, Guest</span>
-          </div>
-
-          <div className="glass-panel p-5 rounded-2xl text-center">
-            <span className="block font-poppins font-bold text-2xl sm:text-3xl text-[var(--primary-accent)]">24+</span>
-            <span className="block font-inter text-xs text-[var(--text-secondary)] mt-1">Active Campus Events</span>
-            <span className="block font-inter text-[11px] text-[var(--text-sec-70)] mt-0.5">Workshops, Hackathons & Seminars</span>
-          </div>
-
-          <div className="glass-panel p-5 rounded-2xl text-center">
-            <span className="block font-poppins font-bold text-2xl sm:text-3xl text-white">500+</span>
-            <span className="block font-inter text-xs text-[var(--text-secondary)] mt-1">Enrolled Students</span>
-            <span className="block font-inter text-[11px] text-[var(--text-sec-70)] mt-0.5">Verified university IDs</span>
-          </div>
-
-          <div className="glass-panel p-5 rounded-2xl text-center">
-            <span className="block font-poppins font-bold text-2xl sm:text-3xl text-[var(--primary-accent)]">100%</span>
-            <span className="block font-inter text-xs text-[var(--text-secondary)] mt-1">Tamper-Proof Certificates</span>
-            <span className="block font-inter text-[11px] text-[var(--text-sec-70)] mt-0.5">Unique QR verification code</span>
+                <button
+                  type="button"
+                  onClick={onExploreAsGuest}
+                  className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] text-[var(--text-secondary)] hover:text-white font-inter font-medium text-sm transition-all cursor-pointer active:scale-95"
+                >
+                  <span>Explore as guest</span>
+                </button>
+              </>
+            )}
           </div>
         </section>
 
@@ -301,7 +296,7 @@ export const AboutAppPage: React.FC<AboutAppPageProps> = ({
                 Role-Based Workspaces
               </h3>
               <p className="font-inter text-xs sm:text-[13px] text-[var(--text-secondary)] leading-relaxed">
-                Dedicated workspaces for Super Admins (governance & roles), Admins (sessions & verification), Students (enrollments & credentials), and Guests (open catalog).
+                Dedicated workspaces for Super Admins (governance & roles), Admins (sessions & verification), and Students (enrollments & credentials).
               </p>
             </div>
 
@@ -332,7 +327,7 @@ export const AboutAppPage: React.FC<AboutAppPageProps> = ({
         </section>
 
         {/* ========================================================
-            AUTHORITATIVE 4-ROLE ARCHITECTURE
+            AUTHORITATIVE 3-ROLE ARCHITECTURE
            ======================================================== */}
         <section className="space-y-4">
           <div className="text-center sm:text-left">
@@ -340,11 +335,11 @@ export const AboutAppPage: React.FC<AboutAppPageProps> = ({
               Who Can Use Session Management System?
             </h2>
             <p className="font-inter text-sm text-[var(--text-secondary)]">
-              Four tailored permission tiers designed to keep session governance transparent.
+              Three tailored permission tiers designed to keep session governance transparent.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs font-inter">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-inter">
             <div className="p-4 rounded-xl bg-white/[0.04] border border-white/[0.10] space-y-3">
               <span className="inline-block px-2.5 py-1 rounded bg-amber-500/20 text-amber-300 font-semibold">
                 👑 Super Admin
@@ -396,12 +391,12 @@ export const AboutAppPage: React.FC<AboutAppPageProps> = ({
                 🎓 Student
               </span>
               <p className="text-white/80 text-[11px] leading-relaxed">
-                Undergraduate & graduate students across all campus departments.
+                Undergraduate, graduate, and external participants across events.
               </p>
               <ul className="space-y-2 text-[var(--text-secondary)]">
                 <li className="flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Enroll with roll number & uni ID</span>
+                  <span>Register for campus sessions</span>
                 </li>
                 <li className="flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -410,29 +405,6 @@ export const AboutAppPage: React.FC<AboutAppPageProps> = ({
                 <li className="flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                   <span>Claim & download verified certs</span>
-                </li>
-              </ul>
-            </div>
-
-            <div className="p-4 rounded-xl bg-white/[0.04] border border-white/[0.10] space-y-3">
-              <span className="inline-block px-2.5 py-1 rounded bg-cyan-500/20 text-cyan-300 font-semibold">
-                🌐 Guest
-              </span>
-              <p className="text-white/80 text-[11px] leading-relaxed">
-                Alumni, industry participants, and campus visitors.
-              </p>
-              <ul className="space-y-2 text-[var(--text-secondary)]">
-                <li className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                  <span>Explore open session schedules</span>
-                </li>
-                <li className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                  <span>Guest registration with personal email</span>
-                </li>
-                <li className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                  <span>Verify public certificate credentials</span>
                 </li>
               </ul>
             </div>
@@ -450,22 +422,18 @@ export const AboutAppPage: React.FC<AboutAppPageProps> = ({
             </h3>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs font-inter">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-inter">
             <div className="space-y-1">
               <p className="text-[var(--text-secondary)]">Application Name</p>
               <p className="font-medium text-white">Session Management System</p>
-            </div>
-            <div className="space-y-1">
-              <p className="text-[var(--text-secondary)]">Version & Status</p>
-              <p className="font-medium text-white">v2.4.0 (Production Stable)</p>
             </div>
             <div className="space-y-1">
               <p className="text-[var(--text-secondary)]">Security Level</p>
               <p className="font-medium text-white">Dual-Email Architecture & RBAC</p>
             </div>
             <div className="space-y-1">
-              <p className="text-[var(--text-secondary)]">Active Academic Term</p>
-              <p className="font-medium text-white">Fall / Spring 2024–2025</p>
+              <p className="text-[var(--text-secondary)]">Platform Roles</p>
+              <p className="font-medium text-white">Super Admin, Admin, Student</p>
             </div>
           </div>
         </section>
@@ -481,57 +449,82 @@ export const AboutAppPage: React.FC<AboutAppPageProps> = ({
             Join participants and explore technical symposiums, hands-on workshops, and certified sessions today.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onNavigateToSignup}
-              className="px-6 py-3 rounded-xl bg-[var(--primary-accent)] hover:brightness-110 text-white font-semibold text-xs transition-all shadow-md cursor-pointer"
-            >
-              Create Account
-            </button>
-            <button
-              type="button"
-              onClick={onNavigateToLogin}
-              className="px-6 py-3 rounded-xl bg-white/[0.10] hover:bg-white/[0.16] text-white font-medium text-xs transition-all cursor-pointer"
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={onExploreAsGuest}
-              className="px-6 py-3 rounded-xl bg-transparent hover:bg-white/[0.06] border border-white/20 text-white/90 text-xs transition-all cursor-pointer"
-            >
-              Browse Catalog as Guest
-            </button>
+            {isLoggedIn ? (
+              <button
+                type="button"
+                onClick={handleGoToDashboard}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[var(--primary-accent)] hover:brightness-110 text-white font-semibold text-xs transition-all shadow-md cursor-pointer"
+              >
+                <span>Go to dashboard</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={onNavigateToSignup}
+                  className="px-6 py-3 rounded-xl bg-[var(--primary-accent)] hover:brightness-110 text-white font-semibold text-xs transition-all shadow-md cursor-pointer"
+                >
+                  Get started
+                </button>
+                <button
+                  type="button"
+                  onClick={onNavigateToLogin}
+                  className="px-6 py-3 rounded-xl bg-white/[0.10] hover:bg-white/[0.16] text-white font-medium text-xs transition-all cursor-pointer"
+                >
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  onClick={onExploreAsGuest}
+                  className="px-6 py-3 rounded-xl bg-transparent hover:bg-white/[0.06] border border-white/20 text-white/90 text-xs transition-all cursor-pointer"
+                >
+                  Explore as guest
+                </button>
+              </>
+            )}
           </div>
         </section>
       </main>
 
       {/* Footer */}
       <footer className="mt-16 pt-6 border-t border-white/[0.12] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-inter text-[var(--text-secondary)]">
-        <p>© 2024–2025 Session Management System. All rights reserved.</p>
+        <p>© Session Management System. All rights reserved.</p>
 
         <div className="flex items-center gap-4">
-          <button
-            type="button"
-            onClick={onNavigateToLogin}
-            className="hover:text-white transition-colors cursor-pointer"
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            onClick={onNavigateToSignup}
-            className="hover:text-white transition-colors cursor-pointer"
-          >
-            Sign Up
-          </button>
-          <button
-            type="button"
-            onClick={onExploreAsGuest}
-            className="hover:text-white transition-colors cursor-pointer"
-          >
-            Guest View
-          </button>
+          {isLoggedIn ? (
+            <button
+              type="button"
+              onClick={handleGoToDashboard}
+              className="hover:text-white transition-colors cursor-pointer"
+            >
+              Go to dashboard
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onNavigateToLogin}
+                className="hover:text-white transition-colors cursor-pointer"
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                onClick={onNavigateToSignup}
+                className="hover:text-white transition-colors cursor-pointer"
+              >
+                Get started
+              </button>
+              <button
+                type="button"
+                onClick={onExploreAsGuest}
+                className="hover:text-white transition-colors cursor-pointer"
+              >
+                Explore as guest
+              </button>
+            </>
+          )}
         </div>
       </footer>
     </div>
