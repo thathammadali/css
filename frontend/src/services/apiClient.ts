@@ -21,9 +21,9 @@ export class ApiError extends Error {
   }
 }
 
-/** Base URL: in-app override (tunnel modal) first, then VITE_API_BASE_URL. No hardcoded default. */
+/** Base URL: in-app override (dev tunnel modal only) first, then VITE_API_BASE_URL. No hardcoded default. */
 export function getApiBaseUrl(): string {
-  if (typeof window !== 'undefined') {
+  if (import.meta.env.DEV && typeof window !== 'undefined') {
     const override = localStorage.getItem(TUNNEL_STORAGE_KEY);
     if (override && override.trim()) return override.trim().replace(/\/+$/, '');
   }
@@ -260,9 +260,9 @@ export const authApi = {
       };
     }
 
-    // Backend unreachable: offline prototype accounts (UI shows the Offline / Mock badge)
+    // Backend unreachable: never fall back to mock accounts in production
     setStoredAuthToken(null);
-    if (!DEMO_MODE) {
+    if (!import.meta.env.DEV || !DEMO_MODE) {
       return { success: false, error: 'Cannot reach the server. Please try again in a moment.' };
     }
     const localAuth = userService.authenticate(normalizedEmail, password);
@@ -323,7 +323,7 @@ export const authApi = {
       return { success: true, user, isBackendConnected: true };
     }
 
-    if (!DEMO_MODE) {
+    if (!import.meta.env.DEV || !DEMO_MODE) {
       return { success: false, error: 'Cannot reach the server. Please try again in a moment.' };
     }
     const registered = userService.registerUser(params);
@@ -552,20 +552,23 @@ export const eventsApi = {
     }
   },
 
-  /** Live events; mock/cached data only when the backend is unreachable. An empty live list stays empty. */
+  /** Live events; mock data only in DEV+DEMO_MODE. Production never falls back to mock data. */
   async getEvents(filters?: EventFilters): Promise<EventItem[]> {
     const live = await this.fetchLive(filters);
     if (live) return live;
-    try {
-      const stored = localStorage.getItem('sems_events_data');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed)) return parsed;
+    if (import.meta.env.DEV && DEMO_MODE) {
+      try {
+        const stored = localStorage.getItem('sems_events_data');
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
+      return INITIAL_EVENTS;
     }
-    return DEMO_MODE ? INITIAL_EVENTS : [];
+    throw new Error('Cannot reach the server. Please check your connection and try again.');
   },
 
   async getEventById(eventId: string): Promise<EventItem | null> {

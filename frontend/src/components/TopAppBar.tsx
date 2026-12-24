@@ -25,7 +25,6 @@ interface TopAppBarProps {
   isLoggedIn?: boolean;
   isBackendConnected?: boolean;
   onOpenProfile: () => void;
-  onSelectRole?: (role: DashboardRole) => void;
   onOpenAuth: () => void;
   onLogout?: () => void;
   onNavigateTab?: (tab: NavTab) => void;
@@ -398,17 +397,19 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
                   className="font-inter font-semibold text-sm truncate"
                   style={{ color: 'var(--text-primary)' }}
                 >
-                  {currentRole === 'guest' ? 'Guest Visitor' : userName}
+                  {!isLoggedIn ? 'Guest Visitor' : userName}
                 </div>
-                <div className="font-inter text-xs text-[var(--text-secondary)] capitalize">
-                  Current role: {currentRole === 'super_admin' ? 'Super Admin' : currentRole}
-                </div>
+                {isLoggedIn && (
+                  <div className="font-inter text-xs text-[var(--text-secondary)] capitalize">
+                    Role: {currentRole === 'super_admin' ? 'Super Admin' : currentRole}
+                  </div>
+                )}
                 {userEmail && (
                   <div className="font-mono text-[10px] text-[var(--text-secondary)] truncate mt-0.5">
                     {userEmail}
                   </div>
                 )}
-                {isLoggedIn && (
+                {import.meta.env.DEV && isLoggedIn && (
                   <div className="mt-1.5 pt-1 border-t border-white/[0.08]">
                     {!isBackendConnected ? (
                       <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/35">

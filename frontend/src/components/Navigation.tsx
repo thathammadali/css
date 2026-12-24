@@ -220,40 +220,31 @@ export const Navigation: React.FC<NavigationProps> = ({
           </nav>
         </div>
 
-        {/* Bottom Sidebar Controls (Auth & Active Role) */}
+        {/* Bottom Sidebar Controls (Auth & Role from /auth/me) */}
         <div
           className="p-3.5 border-t flex flex-col gap-2.5"
           style={{ borderColor: 'var(--sidebar-border)' }}
         >
           {!isDesktopSidebarCollapsed ? (
-            <div
-              className="flex items-center justify-between px-3 py-2 rounded-xl border"
-              style={{
-                backgroundColor: 'rgba(var(--primary-accent-rgb), 0.08)',
-                borderColor: 'var(--sidebar-border)',
-              }}
-            >
-              <div className="flex flex-col overflow-hidden min-w-0 pr-2">
-                <span className="text-[10px] font-inter uppercase tracking-wider font-semibold text-[var(--text-secondary)]">
-                  Active Role
-                </span>
-                <span
-                  className="text-[12px] font-inter font-semibold truncate capitalize"
-                  style={{ color: 'var(--text-primary)' }}
-                >
-                  {currentRole === 'super_admin' ? 'Super Admin' : currentRole === 'admin' ? 'Admin' : currentRole === 'student' ? 'Student' : 'Guest'}
-                </span>
-              </div>
-              {!isLoggedIn && currentRole === 'guest' ? (
-                <button
-                  type="button"
-                  onClick={() => onOpenAuthModal('login')}
-                  className="p-1.5 rounded-lg text-[var(--primary-accent)] hover:bg-black/5 dark:hover:bg-white/[0.1] transition-colors cursor-pointer"
-                  title="Sign in"
-                >
-                  <LogIn className="w-4 h-4" />
-                </button>
-              ) : (
+            isLoggedIn ? (
+              <div
+                className="flex items-center justify-between px-3 py-2 rounded-xl border"
+                style={{
+                  backgroundColor: 'rgba(var(--primary-accent-rgb), 0.08)',
+                  borderColor: 'var(--sidebar-border)',
+                }}
+              >
+                <div className="flex flex-col overflow-hidden min-w-0 pr-2">
+                  <span className="text-[10px] font-inter uppercase tracking-wider font-semibold text-[var(--text-secondary)]">
+                    Signed in as
+                  </span>
+                  <span
+                    className="text-[12px] font-inter font-semibold truncate capitalize"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    {currentRole === 'super_admin' ? 'Super Admin' : currentRole === 'admin' ? 'Admin' : 'Student'}
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={onLogout}
@@ -262,8 +253,18 @@ export const Navigation: React.FC<NavigationProps> = ({
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
-              )}
-            </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onOpenAuthModal('login')}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-[var(--primary-accent)] text-white text-xs font-inter font-medium hover:brightness-110 transition-all cursor-pointer"
+                title="Sign in"
+              >
+                <LogIn className="w-4 h-4" />
+                <span>Sign In</span>
+              </button>
+            )
           ) : (
             <div className="flex justify-center">
               {!isLoggedIn && currentRole === 'guest' ? (

@@ -35,9 +35,9 @@ export const eventService = {
       // Fallback to initial events
     }
 
-    if (!DEMO_MODE) return [];
+    if (!import.meta.env.DEV || !DEMO_MODE) return [];
 
-    // Initialize with verified INITIAL_EVENTS
+    // Initialize with verified INITIAL_EVENTS (dev demo mode only)
     return INITIAL_EVENTS.map((evt) => ({
       ...evt,
       sessions: evt.sessions.map((s) => ({

@@ -4,7 +4,6 @@
  */
 
 import { DashboardRole, UserRole } from '../types';
-import { userService } from '../services/userService';
 
 export interface IdentifiedRole {
   userRole: UserRole;
@@ -134,53 +133,3 @@ export function isStudent(role: DashboardRole): boolean {
 export function isGuest(role: DashboardRole): boolean {
   return role === 'guest';
 }
-
-/**
- * Authoritative role resolver.
- *
- * SECURITY GUARANTEE:
- * - Resolves identity strictly against the authoritative user record repository (`userService`).
- * - NEVER infers roles from email substrings, domains, user names, or client-side storage hacks.
- * - Unknown or newly registered accounts default strictly to 'student' (or 'guest' if unauthenticated).
- * - A fake email like 'superadmin123@gmail.com' or 'adminstudent@gmail.com' will NEVER grant
- *   Admin or Super Admin status.
- */
-export function getAuthoritativeUserRole(email: string): IdentifiedRole {
-  const normalized = (email || '').toLowerCase().trim();
-
-  if (!normalized) {
-    return {
-      userRole: 'guest',
-      dashboardRole: 'guest',
-      roleDisplayName: getRoleDisplayName('guest'),
-      badgeEmoji: getRoleBadgeEmoji('guest'),
-    };
-  }
-
-  // 1. Authoritative lookup in stored user accounts repository
-  const account = userService.findUserByEmail(normalized);
-  if (account) {
-    const canonicalRole: DashboardRole = account.role;
-    return {
-      userRole: canonicalRole,
-      dashboardRole: canonicalRole,
-      roleDisplayName: getRoleDisplayName(canonicalRole),
-      badgeEmoji: getRoleBadgeEmoji(canonicalRole),
-    };
-  }
-
-  // 2. Default strictly to student for unverified / standard accounts.
-  // Administrative roles are NEVER granted without an explicit authoritative user record.
-  return {
-    userRole: 'student',
-    dashboardRole: 'student',
-    roleDisplayName: getRoleDisplayName('student'),
-    badgeEmoji: getRoleBadgeEmoji('student'),
-  };
-}
-
-/**
- * Backwards-compatible alias for getAuthoritativeUserRole.
- * Guarantees zero keyword-based privilege inference.
- */
-export const identifyRoleFromEmail = getAuthoritativeUserRole;

@@ -10,13 +10,10 @@ import {
   Server,
 } from 'lucide-react';
 import { UserRole, FormErrors } from '../types';
-import { identifyRoleFromEmail } from '../utils/roleUtils';
-import { userService } from '../services/userService';
 import { authApi } from '../services/apiClient';
 import { BackendConnectionModal } from './BackendConnectionModal';
 import { useTheme } from '../context/ThemeContext';
 import { THEME_SWATCHES, THEME_STORAGE_KEY, applyThemeToDocument } from '../data/themes';
-import { DEMO_MODE } from '../config';
 import {
   INVALID_EMAIL_MESSAGE,
   INVALID_NAME_MESSAGE,
@@ -62,6 +59,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [tunnelLive, setTunnelLive] = useState<boolean | null>(null);
 
   useEffect(() => {
+    if (!import.meta.env.DEV) return;
     let mounted = true;
     authApi.checkHealth().then((res) => {
       if (mounted) {
@@ -93,12 +91,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
-
-  // Automatically detected role for email
-  const detectedRole = identifyRoleFromEmail(email);
 
   const validate = (): boolean => {
     const newErrors: FormErrors = {};
@@ -188,11 +184,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         }
 
         // Credentials successfully verified
-        setSuccessMessage(
-          authResult.isBackendConnected
-            ? (import.meta.env.DEV ? 'Backend Tunnel verified! Signing in...' : 'Signing in...')
-            : 'Signed in via Offline / Mock Mode (local fallback)...'
-        );
+        setSuccessMessage('Signing in...');
         setTimeout(() => {
           setIsSubmitting(false);
           const authedUser = authResult.user!;
@@ -216,17 +208,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       // Sign up flow
       try {
         const normalizedEmail = email.trim().toLowerCase();
-        const existingAccount = userService.findUserByEmail(normalizedEmail);
-        if (existingAccount) {
-          setErrors((prev) => ({
-            ...prev,
-            email: 'An account with this email address already exists. Please sign in instead.',
-          }));
-          setIsSubmitting(false);
-          return;
-        }
 
-        // Register through authApi (JSON POST /auth/signup to backend endpoint, with local mirror)
+        // Register through authApi (JSON POST /auth/signup to backend endpoint)
         const regResult = await authApi.register({
           name: name.trim(),
           primaryEmail: normalizedEmail,
@@ -251,11 +234,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         }
 
         const createdAccount = regResult.user;
-        setSuccessMessage(
-          regResult.isBackendConnected
-            ? (import.meta.env.DEV ? 'Account registered on Backend Tunnel! Redirecting to dashboard...' : 'Account registered! Redirecting to dashboard...')
-            : 'Registered in Offline / Mock Mode! Redirecting to dashboard...'
-        );
+        setSuccessMessage('Account registered! Redirecting to dashboard...');
         setTimeout(() => {
           setIsSubmitting(false);
           onSuccessLogin(
@@ -302,24 +281,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       }
       return copy;
     });
-  };
-
-  const fillDemoAccount = (role: 'super_admin' | 'admin' | 'student' | 'guest') => {
-    setAuthMode('signin');
-    setErrors({});
-    if (role === 'super_admin') {
-      setEmail('dean.taylor@university.edu.pk');
-      setPassword('dean1234');
-    } else if (role === 'admin') {
-      setEmail('admin@university.edu.pk');
-      setPassword('admin123');
-    } else if (role === 'student') {
-      setEmail('student@university.edu.pk');
-      setPassword('student123');
-    } else {
-      setEmail('sarah.connor@industrytech.io');
-      setPassword('guest123');
-    }
   };
 
   return (
@@ -756,12 +717,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   >
                     {authMode === 'signup' && accountType === 'student' ? 'University Primary Email' : 'Email Address'} <span className="text-rose-400">*</span>
                   </label>
-                  {authMode === 'signin' && email.trim().includes('@') && (
-                    <span className="text-[10px] font-mono text-[var(--primary-accent)] flex items-center gap-1">
-                      <span>{detectedRole.badgeEmoji}</span>
-                      <span>{detectedRole.roleDisplayName}</span>
-                    </span>
-                  )}
                 </div>
                 <input
                   id="auth-email"
@@ -859,8 +814,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   />
                   <button
                     type="button"
+                    tabIndex={-1}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-0 top-1/2 -translate-y-1/2 text-white/60 hover:text-white p-1 cursor-pointer"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-white/60 hover:text-white p-1 cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                   </button>
@@ -882,14 +839,25 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   >
                     Confirm Password
                   </label>
-                  <input
-                    id="auth-confirm-password"
-                    type={showPassword ? 'text' : 'password'}
-                    value={confirmPassword}
-                    onChange={(e) => handleInputChange('confirmPassword', e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full bg-white/[0.06] rounded-xl border border-white/[0.35] focus:border-white focus:outline-none pl-3 pr-3 py-1.5 text-white placeholder-white/35 text-sm font-inter transition-colors"
-                  />
+                  <div className="relative">
+                    <input
+                      id="auth-confirm-password"
+                      type={showConfirmPassword ? 'text' : 'password'}
+                      value={confirmPassword}
+                      onChange={(e) => handleInputChange('confirmPassword', e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full bg-white/[0.06] rounded-xl border border-white/[0.35] focus:border-white focus:outline-none pl-3 pr-10 py-1.5 text-white placeholder-white/35 text-sm font-inter transition-colors"
+                    />
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-white/60 hover:text-white p-1 cursor-pointer"
+                    >
+                      {showConfirmPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
                   {errors.confirmPassword && (
                     <p className="text-[11px] text-rose-300 flex items-center gap-1 mt-1">
                       <AlertCircle className="w-3 h-3" />
@@ -929,74 +897,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 <div className="w-full border-t border-white/[0.30]" />
               </div>
             </form>
-
-            {/* Quick Demo Role Accounts (Instant 1-Click Testing) */}
-            {DEMO_MODE && (
-              <div className="mt-5 pt-3 space-y-2">
-                <div className="flex items-center justify-between px-1">
-                  <span className="block text-[10px] font-mono text-[var(--text-sec-80)] uppercase tracking-wider">
-                    Demo Accounts
-                  </span>
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/35">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                    Offline / Mock
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => fillDemoAccount('super_admin')}
-                    className="px-2 py-1.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.16] text-left transition-colors cursor-pointer backdrop-blur-md"
-                  >
-                    <span className="block text-[11px] font-medium text-amber-300">
-                      👑 Super Admin
-                    </span>
-                    <span className="block text-[9px] font-mono text-white/70 truncate">
-                      dean.taylor@uni...
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => fillDemoAccount('admin')}
-                    className="px-2 py-1.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.16] text-left transition-colors cursor-pointer backdrop-blur-md"
-                  >
-                    <span className="block text-[11px] font-medium text-purple-300">
-                      🛡️ Admin
-                    </span>
-                    <span className="block text-[9px] font-mono text-white/70 truncate">
-                      admin@uni...
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => fillDemoAccount('student')}
-                    className="px-2 py-1.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.16] text-left transition-colors cursor-pointer backdrop-blur-md"
-                  >
-                    <span className="block text-[11px] font-medium text-[var(--primary-accent)]">
-                      🎓 Student
-                    </span>
-                    <span className="block text-[9px] font-mono text-white/70 truncate">
-                      student@uni...
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => fillDemoAccount('guest')}
-                    className="px-2 py-1.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.16] text-left transition-colors cursor-pointer backdrop-blur-md"
-                  >
-                    <span className="block text-[11px] font-medium text-cyan-300">
-                      🌐 Guest
-                    </span>
-                    <span className="block text-[9px] font-mono text-white/70 truncate">
-                      sarah.connor@...
-                    </span>
-                  </button>
-                </div>
-              </div>
-            )}
 
             {/* Toggle footer text */}
             <div className="mt-3 text-center">

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { BackgroundGradients } from './components/BackgroundGradients';
 import { Navigation } from './components/Navigation';
@@ -13,7 +13,7 @@ import { SessionsManager } from './components/sessions/SessionsManager';
 import { LoginPage } from './components/LoginPage';
 import { AboutAppPage } from './components/AboutAppPage';
 import { SemsLogo } from './components/SemsLogo';
-import { StatusToast } from './components/StatusToast';
+import { StatusToast, ToastItem, ToastVariant } from './components/StatusToast';
 import { FormBuilderPage } from './components/forms/FormBuilderPage';
 import { PaymentReviewPage } from './components/reviews/PaymentReviewPage';
 import { CertificatesPage } from './components/certificates/CertificatesPage';
@@ -35,9 +35,8 @@ import {
   RegistrationFormConfig,
 } from './types';
 import { DEFAULT_REGISTRATION_FORM } from './data/mockForms';
-import { getRoleDisplayName, identifyRoleFromEmail } from './utils/roleUtils';
+import { getRoleDisplayName } from './utils/roleUtils';
 import { DEMO_MODE } from './config';
-import { userService } from './services/userService';
 import { eventService } from './services/eventService';
 import { formService } from './services/formService';
 import { apiFetch, eventsApi, clearStoredSession, getStoredAuthToken } from './services/apiClient';
@@ -75,12 +74,8 @@ export default function App() {
       if (isLoggedIn && savedSession) {
         const parsedUser: AuthUser = JSON.parse(savedSession);
         if (parsedUser && (parsedUser.email || parsedUser.primaryEmail)) {
-          if (!DEMO_MODE && !parsedUser.isBackendConnected) return 'guest';
-          if (parsedUser.isBackendConnected) {
-            return getStoredAuthToken() ? ((parsedUser.role as DashboardRole) || 'student') : 'guest';
-          }
-          const identified = identifyRoleFromEmail(parsedUser.primaryEmail || parsedUser.email);
-          return identified.dashboardRole;
+          if (!parsedUser.isBackendConnected || !getStoredAuthToken()) return 'guest';
+          return (parsedUser.role as DashboardRole) || 'guest';
         }
       }
     } catch {
@@ -97,7 +92,9 @@ export default function App() {
   const [targetCertificateId, setTargetCertificateId] = useState<string | null>(null);
   const [isVerifyMode, setIsVerifyMode] = useState<boolean>(false);
   const [isDesktopSidebarCollapsed, setIsDesktopSidebarCollapsed] = useState<boolean>(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const toastTimersRef = useRef<Map<string, number>>(new Map());
+  const [backendError, setBackendError] = useState<string | null>(null);
 
   // Global theme
   const { activeTheme, setTheme } = useTheme();
@@ -110,7 +107,13 @@ export default function App() {
     let isMounted = true;
     const load = () =>
       eventService.refreshFromBackend().then((ok) => {
-        if (ok && isMounted) setEvents(eventService.getEvents());
+        if (!isMounted) return;
+        if (ok) {
+          setBackendError(null);
+          setEvents(eventService.getEvents());
+        } else {
+          setBackendError('Unable to reach the server. Please check that the backend is running and try again.');
+        }
       });
     load();
     const onVisible = () => {
@@ -415,9 +418,57 @@ export default function App() {
     }
   }, [currentTab, currentScreen, user?.isLoggedIn]);
 
-  const showNotification = (msg: string) => {
-    setToastMessage(msg);
-  };
+  const dismissNotification = useCallback((id: string) => {
+    const timer = toastTimersRef.current.get(id);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      toastTimersRef.current.delete(id);
+    }
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const showNotification = useCallback(
+    (msg: string, variant?: ToastVariant) => {
+      const resolvedVariant: ToastVariant =
+        variant ??
+        (/\b(error|failed|fail|invalid|denied|unauthorized|cannot|could not|unable|expired|locked|required)\b/i.test(msg)
+          ? 'error'
+          : 'success');
+      const durationMs = resolvedVariant === 'error' ? 6000 : 4000;
+      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+      setToasts((prev) => {
+        const next = [...prev, { id, message: msg, variant: resolvedVariant }];
+        if (next.length > 3) {
+          const dropped = next.slice(0, next.length - 3);
+          dropped.forEach((item) => {
+            const oldTimer = toastTimersRef.current.get(item.id);
+            if (oldTimer !== undefined) {
+              window.clearTimeout(oldTimer);
+              toastTimersRef.current.delete(item.id);
+            }
+          });
+          return next.slice(-3);
+        }
+        return next;
+      });
+
+      const timer = window.setTimeout(() => {
+        toastTimersRef.current.delete(id);
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, durationMs);
+      toastTimersRef.current.set(id, timer);
+    },
+    []
+  );
+
+  useEffect(() => {
+    const timers = toastTimersRef.current;
+    return () => {
+      timers.forEach((timer) => window.clearTimeout(timer));
+      timers.clear();
+    };
+  }, []);
 
   const handleLoginSuccess = (
     authUser: {
@@ -431,34 +482,28 @@ export default function App() {
     isNewSignup?: boolean
   ) => {
     const effectiveEmail = authUser.primaryEmail || authUser.email;
-    // With a live backend the role from /auth/me is authoritative. The email lookup is only for offline mock accounts.
-    const emailIdentified = identifyRoleFromEmail(effectiveEmail);
-    const identified =
-      authUser.isBackendConnected && authUser.role
-        ? {
-            userRole: authUser.role,
-            dashboardRole: authUser.role as DashboardRole,
-            roleDisplayName: getRoleDisplayName(authUser.role as DashboardRole),
-          }
-        : emailIdentified;
-    const existingAccount = userService.findUserByEmail(effectiveEmail);
-    const secondary = authUser.secondaryEmail || existingAccount?.secondaryEmail || undefined;
+    // Role comes strictly from GET /auth/me. Never infer or default roles client-side.
+    const serverRole = authUser.role as DashboardRole | undefined;
+    if (!serverRole) {
+      showNotification('Authentication error: could not determine account role from server.');
+      return;
+    }
+    const roleDisplayName = getRoleDisplayName(serverRole);
+    const secondary = authUser.secondaryEmail || undefined;
 
     const sessionUser: AuthUser = {
       name: authUser.name,
       email: effectiveEmail,
       primaryEmail: effectiveEmail,
       secondaryEmail: secondary,
-      role: identified.userRole,
+      role: serverRole,
       isLoggedIn: true,
-      rollNumber: existingAccount?.rollNumber || undefined,
-      department: existingAccount?.department || undefined,
       isBackendConnected: Boolean(authUser.isBackendConnected),
-      authMode: authUser.isBackendConnected ? 'remote' : 'offline_mock',
+      authMode: 'remote',
     };
 
     setUser(sessionUser);
-    setCurrentRole(identified.dashboardRole);
+    setCurrentRole(serverRole);
     try {
       sessionStorage.setItem(STORAGE_LOGIN_KEY, 'true');
       sessionStorage.setItem(STORAGE_ACTIVE_SESSION_KEY, JSON.stringify(sessionUser));
@@ -479,9 +524,7 @@ export default function App() {
     showNotification(
       isNewSignup
         ? `Account registered! Welcome, ${authUser.name}!`
-        : `Signed in as ${authUser.name} (${identified.roleDisplayName})${
-            import.meta.env.DEV ? (authUser.isBackendConnected ? ' [Live Backend]' : ' [Offline / Mock Mode]') : ''
-          }`
+        : `Signed in as ${authUser.name} (${roleDisplayName})`
     );
 
     // Return to preserved protected route if exists, otherwise #/home
@@ -604,6 +647,23 @@ export default function App() {
     >
       {/* Universal Background Gradients */}
       <BackgroundGradients />
+
+      {/* Backend Unreachable Error Banner */}
+      {backendError && (
+        <div
+          role="alert"
+          className="fixed top-3 left-1/2 -translate-x-1/2 z-[100] max-w-xl w-[calc(100%-2rem)] px-4 py-2.5 rounded-xl bg-rose-950/95 border border-rose-500/50 text-rose-200 text-xs font-inter shadow-2xl flex items-center justify-between gap-3 backdrop-blur-md"
+        >
+          <span>{backendError}</span>
+          <button
+            type="button"
+            onClick={() => setBackendError(null)}
+            className="text-rose-300 hover:text-white font-semibold shrink-0 cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* 1. SCREEN: LOGIN & SIGNUP (Default First Page) */}
       {(currentScreen === 'login' || currentScreen === 'signup') && (
@@ -1076,10 +1136,8 @@ export default function App() {
         </div>
       )}
 
-      {/* Global Status Toast */}
-      {toastMessage && (
-        <StatusToast message={toastMessage} onClose={() => setToastMessage(null)} />
-      )}
+      {/* Global Status Toasts */}
+      <StatusToast toasts={toasts} onClose={dismissNotification} />
     </div>
   );
 }
