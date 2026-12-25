@@ -12,7 +12,9 @@ from events import router as events_router, sessions_router
 from forms import router as forms_router
 from lookups import router as lookups_router
 from payments import router as payments_router
+from posts import router as posts_router
 from registrations import router as registrations_router
+from resources import router as resources_router
 from users import router as users_router
 
 
@@ -54,6 +56,8 @@ app.include_router(lookups_router)
 app.include_router(payments_router)
 app.include_router(registrations_router)
 app.include_router(assignments_router)
+app.include_router(resources_router)
+app.include_router(posts_router)
 app.include_router(certificates_router)
 app.include_router(users_router)
 

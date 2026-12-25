@@ -316,6 +316,21 @@ class AssignmentCreate(BaseModel):
     deadline: datetime
 
 
+class AssignmentUpdate(BaseModel):
+    title: str | None = None
+    description: str | None = None
+    deadline: datetime | None = None
+
+    @model_validator(mode="after")
+    def not_null_required_fields(self):
+        for name in ("title", "deadline"):
+            if name in self.model_fields_set and getattr(self, name) is None:
+                raise ValueError(f"{name} cannot be null")
+        if self.title is not None and not self.title.strip():
+            raise ValueError("title cannot be blank")
+        return self
+
+
 class AssignmentOut(BaseModel):
     id: int
     session_id: int
@@ -522,3 +537,62 @@ class CertificateSettingsUpdate(BaseModel):
     @classmethod
     def clean_text(cls, value):
         return _clean_text(value, empty_to_none=True) if isinstance(value, str) else value
+
+
+class ResourceLinkCreate(BaseModel):
+    title: str = Field(min_length=3, max_length=120)
+    url: str = Field(max_length=500)
+
+    @field_validator("title")
+    @classmethod
+    def clean_title(cls, v):
+        v = _clean_text(v)
+        if len(v) < 3:
+            raise ValueError("Title must be at least 3 characters.")
+        return v
+
+    @field_validator("url")
+    @classmethod
+    def http_only(cls, v):
+        v = v.strip()
+        if not re.match(r"^https?://[^\s/$.?#][^\s]*$", v, re.IGNORECASE) or any(ord(c) < 32 for c in v):
+            raise ValueError("URL must start with http:// or https://")
+        return v
+
+
+class ResourceOut(BaseModel):
+    id: int
+    session_id: int
+    title: str
+    kind: Literal["link", "file"]
+    url: str | None = None
+    original_filename: str | None = None
+    created_by: int
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class PostCreate(BaseModel):
+    body: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("body")
+    @classmethod
+    def clean_body(cls, v):
+        v = _clean_text(v)
+        if not v:
+            raise ValueError("Message cannot be empty.")
+        return v
+
+
+class PostOut(BaseModel):
+    id: int
+    session_id: int
+    user_id: int
+    kind: Literal["announcement", "comment"]
+    body: str
+    author_full_name: str
+    author_role: str
+    created_at: datetime
+    edited_at: datetime | None = None

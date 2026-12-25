@@ -17,6 +17,8 @@ from models import (
     EventCategory,
     EventSession,
     Registration,
+    SessionPost,
+    SessionResource,
     SessionType,
     User,
 )
@@ -405,6 +407,17 @@ def _delete_sessions(db: Session, session_ids: list[int]) -> list[str]:
     files = list(
         db.scalars(select(AssignmentSubmission.file_path).where(AssignmentSubmission.assignment_id.in_(assignment_ids)))
     )
+    resource_dir = os.path.join(os.path.dirname(__file__), "uploads", "resources")
+    files += [
+        os.path.join(resource_dir, name)
+        for name in db.scalars(
+            select(SessionResource.file_path).where(
+                SessionResource.session_id.in_(session_ids), SessionResource.file_path.is_not(None)
+            )
+        )
+    ]
+    db.execute(delete(SessionResource).where(SessionResource.session_id.in_(session_ids)))
+    db.execute(delete(SessionPost).where(SessionPost.session_id.in_(session_ids)))
     db.execute(delete(AssignmentSubmission).where(AssignmentSubmission.assignment_id.in_(assignment_ids)))
     db.execute(delete(Assignment).where(Assignment.session_id.in_(session_ids)))
     db.execute(delete(EventSession).where(EventSession.id.in_(session_ids)))

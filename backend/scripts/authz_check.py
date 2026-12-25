@@ -225,6 +225,59 @@ def main() -> int:
         code = client.put(settings_path, headers=student, json={}).status_code
         check(f"student PUT {settings_path} -> 403", code == 403, str(code))
 
+        # B8 routes: resources, task edit/delete, announcements/comments.
+        b8_session = events and client.get(f"/events/{event_id}/sessions", headers=admin).json()
+        b8_session_id = b8_session[0]["id"] if b8_session else missing_id
+        b8_admin_only = [
+            ("POST", f"/sessions/{b8_session_id}/resources", {"title": "zz", "url": "https://example.com"}),
+            ("DELETE", f"/resources/{missing_id}", None),
+            ("PATCH", f"/assignments/{missing_id}", {"title": "zz"}),
+            ("DELETE", f"/assignments/{missing_id}", None),
+            ("POST", f"/sessions/{b8_session_id}/announcements", {"body": "zz"}),
+        ]
+        for method, path, body in b8_admin_only:
+            code = client.request(method, path, json=body).status_code
+            check(f"no token {method} {path} -> 401", code == 401, str(code))
+            code = client.request(method, path, headers=student, json=body).status_code
+            check(f"student {method} {path} -> 403", code == 403, str(code))
+        b8_members_only = [
+            ("GET", f"/sessions/{b8_session_id}/resources"),
+            ("GET", f"/resources/{missing_id}/file"),
+            ("GET", f"/assignments/{missing_id}"),
+            ("GET", f"/sessions/{b8_session_id}/posts"),
+            ("POST", f"/sessions/{b8_session_id}/comments"),
+            ("DELETE", f"/posts/{missing_id}"),
+        ]
+        for method, path in b8_members_only:
+            code = client.request(method, path).status_code
+            check(f"no token {method} {path} -> 401", code == 401, str(code))
+        # A student with no confirmed registration on the session must get 404, never 403 or data.
+        # (Skipped when the student happens to be confirmed on it; the fixed missing id still checks 404.)
+        for method, path in [
+            ("GET", f"/sessions/{missing_id}/resources"),
+            ("GET", f"/sessions/{missing_id}/posts"),
+            ("GET", f"/sessions/{missing_id}/assignments"),
+            ("GET", f"/resources/{missing_id}/file"),
+            ("GET", f"/assignments/{missing_id}"),
+        ]:
+            code = client.request(method, path, headers=student).status_code
+            check(f"student {method} {path} (unknown/non-member) -> 404", code == 404, str(code))
+        victim_session = client.get("/registrations/me", headers=student).json()
+        confirmed_ids = {r["session_id"] for r in victim_session if r["status"] == "CONFIRMED"}
+        outsider_session_id = next((s["id"] for s in b8_session or [] if s["id"] not in confirmed_ids), None)
+        if outsider_session_id is not None:
+            for method, path in [
+                ("GET", f"/sessions/{outsider_session_id}/resources"),
+                ("GET", f"/sessions/{outsider_session_id}/posts"),
+                ("GET", f"/sessions/{outsider_session_id}/assignments"),
+            ]:
+                code = client.request(method, path, headers=student).status_code
+                check(f"non-member student {method} {path} -> 404", code == 404, str(code))
+            code = client.post(f"/sessions/{outsider_session_id}/comments", headers=student, json={"body": "zz"}).status_code
+            check(f"non-member student POST comments on {outsider_session_id} -> 404", code == 404, str(code))
+        else:
+            skip("non-member student 404 checks", "student is confirmed on the only visible session")
+
         super_admin = None
         if os.environ.get("SUPER_ADMIN_EMAIL") and os.environ.get("SUPER_ADMIN_PASSWORD"):
             sa_token = login(client, os.environ["SUPER_ADMIN_EMAIL"], os.environ["SUPER_ADMIN_PASSWORD"])

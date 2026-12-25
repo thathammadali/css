@@ -222,6 +222,34 @@ class Registration(Base):
         return self.user.primary_email
 
 
+class SessionResource(Base):
+    __tablename__ = "session_resources"
+
+    id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(Integer, ForeignKey("sessions.id"), nullable=False, index=True)
+    title = Column(String(120), nullable=False)
+    kind = Column(String(10), nullable=False)  # link | file
+    url = Column(String(500), nullable=True)
+    file_path = Column(String, nullable=True)  # stored filename inside uploads/resources
+    original_filename = Column(String, nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class SessionPost(Base):
+    __tablename__ = "session_posts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(Integer, ForeignKey("sessions.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    kind = Column(String(12), nullable=False)  # announcement | comment
+    body = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    edited_at = Column(DateTime(timezone=True), nullable=True)
+
+    user = relationship("User")
+
+
 class Certificate(Base):
     __tablename__ = "certificates"
 
