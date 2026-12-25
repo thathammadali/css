@@ -10,12 +10,9 @@ backend/venv/
 backend/.venv/
 backend/uploads/
 
-# Environment secrets ??? never commit these
+# Environment secrets - never commit these
 .env
 *.env
-
-# Docker
-docker-data/
 
 # IDE
 .vscode/

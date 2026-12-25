@@ -7,6 +7,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator, model_validato
 
 
 LocationType = Literal["on_campus", "virtual", "hybrid"]
+EventMode = Literal["standalone", "multi_session"]
 ROLL_NUMBER_PATTERN = r"^[0-9]{3,15}$"
 
 
@@ -144,15 +145,55 @@ class PaymentDetailsMixin(BaseModel):
         return _clean_account_number(v)
 
 
+DEFAULT_ORGANIZER = "Computer Science Society"
+
+
+def _trim_organizer(v):
+    if v is None:
+        raise ValueError("Hosting society cannot be empty.")
+    return _clean_text(v) if isinstance(v, str) else v
+
+
+class LookupIn(BaseModel):
+    name: str = Field(min_length=2, max_length=50)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def trim_name(cls, v):
+        return _clean_text(v) if isinstance(v, str) else v
+
+
+class LookupOut(BaseModel):
+    id: int
+    name: str
+    is_default: bool
+    created_by: int | None = None
+    created_at: datetime | None = None
+
+    class Config:
+        from_attributes = True
+
+
+class LookupRef(BaseModel):
+    id: int
+    name: str
+
+    class Config:
+        from_attributes = True
+
+
 class EventCreate(BaseModel):
     title: str = Field(min_length=3, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
-    category: str | None = Field(default=None, max_length=100)
-    organizer: str | None = Field(default=None, max_length=200)
+    category: str | None = Field(default=None, max_length=100)  # name of an existing category
+    category_id: int | None = None  # wins over category when both are sent
+    organizer: str = Field(default=DEFAULT_ORGANIZER, min_length=2, max_length=200)
     capacity: int | None = Field(default=None, ge=1, le=100000)
     registration_deadline: datetime | None = None
     fee_amount: Decimal = Field(default=Decimal("0"), ge=0, le=1000000, decimal_places=2)
     location_type: LocationType | None = None
+
+    _trim_organizer = field_validator("organizer", mode="before")(_trim_organizer)
 
 
 class EventOut(BaseModel):
@@ -160,8 +201,10 @@ class EventOut(BaseModel):
     title: str
     description: str | None
     category: str | None
+    category_id: int | None = None
     organizer: str | None
     status: str
+    mode: EventMode = "multi_session"
     has_form: bool = False
     form_version: int = 0
     location_type: str | None = None
@@ -169,6 +212,7 @@ class EventOut(BaseModel):
     registration_deadline: datetime | None
     fee_amount: Decimal
     created_by: int
+    created_by_name: str | None = None  # set only for admin/super_admin viewers
     created_at: datetime
 
     class Config:
@@ -215,6 +259,7 @@ class SessionCreate(PaymentDetailsMixin):
     meeting_links: list[MeetingLink] | None = Field(default=None, max_length=5)
     speaker: str | None = Field(default=None, max_length=200)
     fee_amount: Decimal = Field(default=Decimal("0"), ge=0, le=1000000, decimal_places=2)
+    session_type_id: int | None = None
 
     @field_validator("meeting_link")
     @classmethod
@@ -222,6 +267,11 @@ class SessionCreate(PaymentDetailsMixin):
         if v and not v.startswith(("http://", "https://")):
             raise ValueError("Meeting link must start with http:// or https://")
         return v
+
+
+class StandaloneEventCreate(BaseModel):
+    event: EventCreate
+    session: SessionCreate
 
 
 class SessionOut(BaseModel):
@@ -242,6 +292,14 @@ class SessionOut(BaseModel):
     account_number: str | None = None
     payment_instructions: str | None = None
     registered_count: int = 0
+    seats_remaining: int | None = None  # null = unlimited
+    is_full: bool = False
+    registration_open: bool = False
+    registration_closed_reason: (
+        Literal["event_not_published", "event_finished", "session_ended", "deadline_passed", "full"] | None
+    ) = None
+    status: Literal["upcoming", "live", "concluded"] = "upcoming"  # from starts_at/ends_at only
+    session_type: LookupRef | None = None
 
     @field_validator("meeting_links", mode="before")
     @classmethod
@@ -256,6 +314,21 @@ class AssignmentCreate(BaseModel):
     title: str
     description: str | None = None
     deadline: datetime
+
+
+class AssignmentUpdate(BaseModel):
+    title: str | None = None
+    description: str | None = None
+    deadline: datetime | None = None
+
+    @model_validator(mode="after")
+    def not_null_required_fields(self):
+        for name in ("title", "deadline"):
+            if name in self.model_fields_set and getattr(self, name) is None:
+                raise ValueError(f"{name} cannot be null")
+        if self.title is not None and not self.title.strip():
+            raise ValueError("title cannot be blank")
+        return self
 
 
 class AssignmentOut(BaseModel):
@@ -368,12 +441,15 @@ class AnswersUpdate(BaseModel):
 class EventUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=3, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
-    category: str | None = Field(default=None, max_length=100)
-    organizer: str | None = Field(default=None, max_length=200)
+    category: str | None = Field(default=None, max_length=100)  # name of an existing category; null clears it
+    category_id: int | None = None  # wins over category when both are sent; null clears it
+    organizer: str | None = Field(default=None, min_length=2, max_length=200)
     capacity: int | None = Field(default=None, ge=1, le=100000)
     registration_deadline: datetime | None = None
     fee_amount: Decimal | None = Field(default=None, ge=0, le=1000000, decimal_places=2)
     location_type: LocationType | None = None
+
+    _trim_organizer = field_validator("organizer", mode="before")(_trim_organizer)
 
 
 class SessionUpdate(PaymentDetailsMixin):
@@ -387,6 +463,7 @@ class SessionUpdate(PaymentDetailsMixin):
     meeting_links: list[MeetingLink] | None = Field(default=None, max_length=5)
     speaker: str | None = Field(default=None, max_length=200)
     fee_amount: Decimal | None = Field(default=None, ge=0, le=1000000, decimal_places=2)
+    session_type_id: int | None = None
 
     @field_validator("meeting_link")
     @classmethod
@@ -460,3 +537,62 @@ class CertificateSettingsUpdate(BaseModel):
     @classmethod
     def clean_text(cls, value):
         return _clean_text(value, empty_to_none=True) if isinstance(value, str) else value
+
+
+class ResourceLinkCreate(BaseModel):
+    title: str = Field(min_length=3, max_length=120)
+    url: str = Field(max_length=500)
+
+    @field_validator("title")
+    @classmethod
+    def clean_title(cls, v):
+        v = _clean_text(v)
+        if len(v) < 3:
+            raise ValueError("Title must be at least 3 characters.")
+        return v
+
+    @field_validator("url")
+    @classmethod
+    def http_only(cls, v):
+        v = v.strip()
+        if not re.match(r"^https?://[^\s/$.?#][^\s]*$", v, re.IGNORECASE) or any(ord(c) < 32 for c in v):
+            raise ValueError("URL must start with http:// or https://")
+        return v
+
+
+class ResourceOut(BaseModel):
+    id: int
+    session_id: int
+    title: str
+    kind: Literal["link", "file"]
+    url: str | None = None
+    original_filename: str | None = None
+    created_by: int
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class PostCreate(BaseModel):
+    body: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("body")
+    @classmethod
+    def clean_body(cls, v):
+        v = _clean_text(v)
+        if not v:
+            raise ValueError("Message cannot be empty.")
+        return v
+
+
+class PostOut(BaseModel):
+    id: int
+    session_id: int
+    user_id: int
+    kind: Literal["announcement", "comment"]
+    body: str
+    author_full_name: str
+    author_role: str
+    created_at: datetime
+    edited_at: datetime | None = None

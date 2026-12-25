@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, Integer, String, Text, Numeric, ForeignKey, DateTime, JSON, UniqueConstraint
+from sqlalchemy import Boolean, Column, Index, Integer, String, Text, Numeric, ForeignKey, DateTime, JSON, UniqueConstraint
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import false, func, true
 from database import Base
@@ -31,15 +31,40 @@ class User(Base):
     role = relationship("Role")
 
 
+class EventCategory(Base):
+    __tablename__ = "event_categories"
+    __table_args__ = (Index("uq_event_categories_name_lower", func.lower(Column("name")), unique=True),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(50), nullable=False)  # unique case-insensitively (index on lower(name))
+    is_default = Column(Boolean, nullable=False, default=False, server_default=false())
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class SessionType(Base):
+    __tablename__ = "session_types"
+    __table_args__ = (Index("uq_session_types_name_lower", func.lower(Column("name")), unique=True),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(50), nullable=False)  # unique case-insensitively (index on lower(name))
+    is_default = Column(Boolean, nullable=False, default=False, server_default=false())
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
 class Event(Base):
     __tablename__ = "events"
 
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String, nullable=False)
     description = Column(Text)
+    # category_id is the source of truth. The string is a mirror kept in sync by the API until it is dropped.
     category = Column(String)
+    category_id = Column(Integer, ForeignKey("event_categories.id"), nullable=True)
     organizer = Column(String)
     status = Column(String, nullable=False, default="DRAFT")  # DRAFT, PUBLISHED, UPCOMING, ...
+    mode = Column(String, nullable=False, default="multi_session", server_default="multi_session")  # standalone | multi_session
     form_schema = Column(JSON(none_as_null=True), nullable=True)
     form_version = Column(Integer, nullable=False, default=0, server_default="0")
     location_type = Column(String, nullable=True)  # on_campus, virtual, hybrid
@@ -57,6 +82,8 @@ class Event(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     sessions = relationship("EventSession", back_populates="event", cascade="all, delete-orphan")
+    creator = relationship("User", foreign_keys=[created_by])
+    category_ref = relationship("EventCategory")
 
 
 class EventSession(Base):
@@ -78,14 +105,47 @@ class EventSession(Base):
     account_title = Column(String, nullable=True)
     account_number = Column(String(34), nullable=True)
     payment_instructions = Column(Text, nullable=True)
+    session_type_id = Column(Integer, ForeignKey("session_types.id"), nullable=True)
 
+    session_type = relationship("SessionType")
     registrations = relationship("Registration", viewonly=True)
 
     event = relationship("Event", back_populates="sessions")
 
     @property
     def registered_count(self) -> int:
-        return sum(1 for r in self.registrations if r.status in ("CONFIRMED", "PAYMENT_PENDING"))
+        import seats
+
+        return seats.seats_taken(self)
+
+    # Computed, read-only. All logic lives in seats.py.
+    @property
+    def seats_remaining(self) -> int | None:
+        import seats
+
+        return seats.seats_remaining(self)
+
+    @property
+    def is_full(self) -> bool:
+        import seats
+
+        return seats.is_full(self)
+
+    @property
+    def registration_closed_reason(self) -> str | None:
+        import seats
+
+        return seats.registration_closed_reason(self)
+
+    @property
+    def registration_open(self) -> bool:
+        return self.registration_closed_reason is None
+
+    @property
+    def status(self) -> str:
+        import seats
+
+        return seats.session_status(self)
 
 
 class Assignment(Base):
@@ -160,6 +220,34 @@ class Registration(Base):
     @property
     def user_primary_email(self) -> str:
         return self.user.primary_email
+
+
+class SessionResource(Base):
+    __tablename__ = "session_resources"
+
+    id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(Integer, ForeignKey("sessions.id"), nullable=False, index=True)
+    title = Column(String(120), nullable=False)
+    kind = Column(String(10), nullable=False)  # link | file
+    url = Column(String(500), nullable=True)
+    file_path = Column(String, nullable=True)  # stored filename inside uploads/resources
+    original_filename = Column(String, nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class SessionPost(Base):
+    __tablename__ = "session_posts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(Integer, ForeignKey("sessions.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    kind = Column(String(12), nullable=False)  # announcement | comment
+    body = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    edited_at = Column(DateTime(timezone=True), nullable=True)
+
+    user = relationship("User")
 
 
 class Certificate(Base):

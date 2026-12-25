@@ -55,7 +55,7 @@ Create `frontend/.env.local` containing `VITE_API_BASE_URL=http://127.0.0.1:8000
 ## Deploying to a server
 These steps assume Ubuntu, nginx and certbot. They are assumptions and have not been tested on any specific server. Adjust paths, names and domains to your setup. Examples use `sems.example.com` for the frontend and `api.sems.example.com` for the API.
 
-**Do not use `docker-compose.yml` for production.** It is for local development only: the backend connects to the database at `localhost` (hardcoded in `backend/database.py`), the backend runs with `--reload`, port 5432 is published to the host, and the frontend runs the Vite dev server.
+**Do not use the local development setup for production.** It runs the backend with `--reload` and the frontend with the Vite dev server. The backend connects to the database at `localhost` (hardcoded in `backend/database.py`), so PostgreSQL must run on the same server.
 
 ### 1. Install requirements
 ```bash

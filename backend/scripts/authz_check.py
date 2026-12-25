@@ -2,13 +2,14 @@ import os
 import secrets
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import httpx
 
 BASE = os.environ.get("API_BASE", "http://127.0.0.1:8000")
 results: list[tuple[str, str, str]] = []
 created_emails: list[str] = []
+created_event_ids: list[int] = []
 
 
 def check(name: str, ok: bool, detail: str = "") -> None:
@@ -102,11 +103,45 @@ def signup_throwaway(client: httpx.Client, email: str, password: str) -> bool:
     return False
 
 
-def create_victim_registration(client: httpx.Client, admin: dict) -> tuple[int | None, str | None]:
+def create_open_free_event(client: httpx.Client, super_admin: dict) -> tuple[int, None] | None:
+    """Creates and publishes a free standalone event whose session is still in the future. Needs super_admin to publish."""
+    now = datetime.now(timezone.utc)
+    body = {
+        "event": {"title": "ZZ authz_check free event"},
+        "session": {
+            "title": "ZZ authz_check session",
+            "starts_at": (now + timedelta(days=3)).isoformat(),
+            "ends_at": (now + timedelta(days=3, hours=2)).isoformat(),
+        },
+    }
+    created = client.post("/events/standalone", headers=super_admin, json=body)
+    if created.status_code != 201:
+        step_failed("create test event", created)
+        return None
+    event_id = created.json()["id"]
+    created_event_ids.append(event_id)
+    published = client.post(f"/events/{event_id}/publish", headers=super_admin)
+    if published.status_code != 200:
+        step_failed("publish test event", published)
+        return None
+    sessions = client.get(f"/events/{event_id}/sessions", headers=super_admin)
+    if sessions.status_code != 200 or not sessions.json():
+        step_failed("list sessions of test event", sessions)
+        return None
+    print(f"  created test event {event_id}")
+    return sessions.json()[0]["id"], None
+
+
+def create_victim_registration(
+    client: httpx.Client, admin: dict, super_admin: dict | None = None
+) -> tuple[int | None, str | None]:
     picked = find_free_open_session(client, admin)
+    if picked is None and super_admin is not None:
+        picked = create_open_free_event(client, super_admin)
     if picked is None:
-        print("no free open event available, create one")
-        return None, "no free open event available, create one"
+        reason = "no free open event available (set SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD so the check can create one)"
+        print(reason)
+        return None, reason
     session_id, form = picked
 
     email = f"zz_test_{secrets.token_hex(4)}@test.com"
@@ -152,11 +187,15 @@ def main() -> int:
             code = client.get(path).status_code
             check(f"no token GET {path} -> 401", code == 401, str(code))
 
+        code = client.post("/events/standalone", json={}).status_code
+        check("no token POST /events/standalone -> 401", code == 401, str(code))
+
         events = client.get("/events", headers=admin).json()
         event_id = events[0]["id"] if events else None
         student_attempts = [
             ("GET", "/users", None),
             ("POST", "/events", {}),
+            ("POST", "/events/standalone", {}),
             ("PATCH", "/registrations/1/attendance", {"attended": True}),
         ]
         if event_id is not None:
@@ -186,7 +225,64 @@ def main() -> int:
         code = client.put(settings_path, headers=student, json={}).status_code
         check(f"student PUT {settings_path} -> 403", code == 403, str(code))
 
-        victim_reg_id, skip_reason = create_victim_registration(client, admin)
+        # B8 routes: resources, task edit/delete, announcements/comments.
+        b8_session = events and client.get(f"/events/{event_id}/sessions", headers=admin).json()
+        b8_session_id = b8_session[0]["id"] if b8_session else missing_id
+        b8_admin_only = [
+            ("POST", f"/sessions/{b8_session_id}/resources", {"title": "zz", "url": "https://example.com"}),
+            ("DELETE", f"/resources/{missing_id}", None),
+            ("PATCH", f"/assignments/{missing_id}", {"title": "zz"}),
+            ("DELETE", f"/assignments/{missing_id}", None),
+            ("POST", f"/sessions/{b8_session_id}/announcements", {"body": "zz"}),
+        ]
+        for method, path, body in b8_admin_only:
+            code = client.request(method, path, json=body).status_code
+            check(f"no token {method} {path} -> 401", code == 401, str(code))
+            code = client.request(method, path, headers=student, json=body).status_code
+            check(f"student {method} {path} -> 403", code == 403, str(code))
+        b8_members_only = [
+            ("GET", f"/sessions/{b8_session_id}/resources"),
+            ("GET", f"/resources/{missing_id}/file"),
+            ("GET", f"/assignments/{missing_id}"),
+            ("GET", f"/sessions/{b8_session_id}/posts"),
+            ("POST", f"/sessions/{b8_session_id}/comments"),
+            ("DELETE", f"/posts/{missing_id}"),
+        ]
+        for method, path in b8_members_only:
+            code = client.request(method, path).status_code
+            check(f"no token {method} {path} -> 401", code == 401, str(code))
+        # A student with no confirmed registration on the session must get 404, never 403 or data.
+        # (Skipped when the student happens to be confirmed on it; the fixed missing id still checks 404.)
+        for method, path in [
+            ("GET", f"/sessions/{missing_id}/resources"),
+            ("GET", f"/sessions/{missing_id}/posts"),
+            ("GET", f"/sessions/{missing_id}/assignments"),
+            ("GET", f"/resources/{missing_id}/file"),
+            ("GET", f"/assignments/{missing_id}"),
+        ]:
+            code = client.request(method, path, headers=student).status_code
+            check(f"student {method} {path} (unknown/non-member) -> 404", code == 404, str(code))
+        victim_session = client.get("/registrations/me", headers=student).json()
+        confirmed_ids = {r["session_id"] for r in victim_session if r["status"] == "CONFIRMED"}
+        outsider_session_id = next((s["id"] for s in b8_session or [] if s["id"] not in confirmed_ids), None)
+        if outsider_session_id is not None:
+            for method, path in [
+                ("GET", f"/sessions/{outsider_session_id}/resources"),
+                ("GET", f"/sessions/{outsider_session_id}/posts"),
+                ("GET", f"/sessions/{outsider_session_id}/assignments"),
+            ]:
+                code = client.request(method, path, headers=student).status_code
+                check(f"non-member student {method} {path} -> 404", code == 404, str(code))
+            code = client.post(f"/sessions/{outsider_session_id}/comments", headers=student, json={"body": "zz"}).status_code
+            check(f"non-member student POST comments on {outsider_session_id} -> 404", code == 404, str(code))
+        else:
+            skip("non-member student 404 checks", "student is confirmed on the only visible session")
+
+        super_admin = None
+        if os.environ.get("SUPER_ADMIN_EMAIL") and os.environ.get("SUPER_ADMIN_PASSWORD"):
+            sa_token = login(client, os.environ["SUPER_ADMIN_EMAIL"], os.environ["SUPER_ADMIN_PASSWORD"])
+            super_admin = {"Authorization": f"Bearer {sa_token}"} if sa_token else None
+        victim_reg_id, skip_reason = create_victim_registration(client, admin, super_admin)
         if victim_reg_id is None and skip_reason:
             skip("second student registration setup", skip_reason)
         elif victim_reg_id is None:
@@ -221,9 +317,15 @@ def main() -> int:
         ]
         check("rapid wrong-password logins end in 429", codes[-1] == 429, str(codes))
 
+        for event_id in created_event_ids:
+            if super_admin is not None:
+                client.patch(f"/events/{event_id}/finish", headers=super_admin)
+
     width = max(len(name) for name, _, _ in results)
     for name, status, detail in results:
         print(f"{status.ljust(7)}  {name.ljust(width)}  {detail}")
+    for event_id in created_event_ids:
+        print(f"Test event left in database (finished, has a registration): {event_id}")
     for email in created_emails:
         print(f"Throwaway student left in database (delete later): {email}")
     return 0 if all(status != "FAIL" for _, status, _ in results) else 1

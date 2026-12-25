@@ -13,6 +13,8 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 optional_oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
 
+_DUMMY_HASH = hash_password("dummy-password-for-timing")
+
 
 def get_current_user_optional(
     token: str | None = Depends(optional_oauth2_scheme), db: Session = Depends(get_db)
@@ -119,16 +121,17 @@ def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), db: Ses
         .filter((User.primary_email == email) | (User.secondary_email == email))
         .first()
     )
-    if user is None or not verify_password(form.password, user.hashed_password):
+    password_ok = verify_password(
+        form.password, user.hashed_password if user is not None else _DUMMY_HASH
+    )
+    if user is None or not password_ok or not user.is_active:
         record(pair_key)
         record(ip_key)
         raise HTTPException(
             status_code=401,
-            detail="Incorrect email or password.",
+            detail="Invalid email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    if not user.is_active:
-        raise HTTPException(status_code=403, detail="This account is deactivated.")
     return TokenOut(access_token=create_access_token(user.id))
 
 

@@ -9,7 +9,8 @@ from database import get_db
 from auth import get_current_user, require_roles
 import models
 import schemas
-from payments import detect_file_type, MAX_SIZE  # reusing your existing byte-signature check
+from payments import detect_file_type, MAX_SIZE
+from session_access import get_session_for_member  # reusing your existing byte-signature check
 
 router = APIRouter(tags=["assignments"])
 
@@ -48,27 +49,63 @@ def list_assignments(
     db: DBSession = Depends(get_db),
     user: models.User = Depends(get_current_user),
 ):
-    session_obj = db.query(models.EventSession).filter(models.EventSession.id == session_id).first()
-    if not session_obj:
-        raise HTTPException(status_code=404, detail="Session not found")
+    get_session_for_member(db, session_id, user)
 
-    if user.role.name not in ("admin", "super_admin"):
-        registered = (
-            db.query(models.Registration)
-            .filter(
-                models.Registration.session_id == session_id,
-                models.Registration.user_id == user.id,
-                models.Registration.status == "CONFIRMED",
-            )
-            .first()
-        )
-        if registered is None:
-            raise HTTPException(
-                status_code=403,
-                detail="You must have a confirmed registration to view assignments.",
-            )
+    return (
+        db.query(models.Assignment)
+        .filter(models.Assignment.session_id == session_id)
+        .order_by(models.Assignment.deadline, models.Assignment.id)
+        .all()
+    )
 
-    return db.query(models.Assignment).filter(models.Assignment.session_id == session_id).all()
+
+@router.get("/assignments/{assignment_id}", response_model=schemas.AssignmentOut)
+def get_assignment(
+    assignment_id: int,
+    db: DBSession = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+):
+    assignment = db.get(models.Assignment, assignment_id)
+    if assignment is None:
+        raise HTTPException(status_code=404, detail="Assignment not found")
+    get_session_for_member(db, assignment.session_id, user)  # 404 for non-members
+    return assignment
+
+
+@router.patch("/assignments/{assignment_id}", response_model=schemas.AssignmentOut)
+def update_assignment(
+    assignment_id: int,
+    payload: schemas.AssignmentUpdate,
+    db: DBSession = Depends(get_db),
+    user: models.User = Depends(require_roles("admin", "super_admin")),
+):
+    assignment = db.get(models.Assignment, assignment_id)
+    if assignment is None:
+        raise HTTPException(status_code=404, detail="Assignment not found")
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(assignment, field, value)
+    db.commit()
+    db.refresh(assignment)
+    return assignment
+
+
+@router.delete("/assignments/{assignment_id}")
+def delete_assignment(
+    assignment_id: int,
+    db: DBSession = Depends(get_db),
+    user: models.User = Depends(require_roles("admin", "super_admin")),
+):
+    assignment = db.get(models.Assignment, assignment_id)
+    if assignment is None:
+        raise HTTPException(status_code=404, detail="Assignment not found")
+    has_submissions = db.query(models.AssignmentSubmission.id).filter(
+        models.AssignmentSubmission.assignment_id == assignment_id
+    ).first()
+    if has_submissions is not None:
+        raise HTTPException(status_code=409, detail="This task has submissions and cannot be deleted.")
+    db.delete(assignment)
+    db.commit()
+    return {"message": "Task deleted"}
 
 
 @router.post("/assignments/{assignment_id}/submit", response_model=schemas.AssignmentSubmissionOut)
@@ -153,10 +190,10 @@ def download_submission(
         .filter(models.AssignmentSubmission.id == submission_id)
         .first()
     )
-    if submission is None:
+    if submission is None or (
+        user.role.name not in ("admin", "super_admin") and submission.user_id != user.id
+    ):
         raise HTTPException(status_code=404, detail="Submission not found")
-    if user.role.name not in ("admin", "super_admin") and submission.user_id != user.id:
-        raise HTTPException(status_code=403, detail="You do not have permission to view this submission.")
     if not os.path.exists(submission.file_path):
         raise HTTPException(status_code=404, detail="Submission file is missing on the server.")
     return FileResponse(submission.file_path)

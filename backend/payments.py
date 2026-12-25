@@ -80,10 +80,8 @@ def download_receipt(
     user: User = Depends(get_current_user),
 ):
     registration = db.get(Registration, registration_id)
-    if registration is None or not registration.receipt_path:
+    if registration is None or not registration.receipt_path or not _can_access(registration, user):
         raise HTTPException(status_code=404, detail="No receipt found for this registration.")
-    if not _can_access(registration, user):
-        raise HTTPException(status_code=403, detail="You do not have permission to view this receipt.")
     filepath = UPLOAD_DIR / registration.receipt_path
     if not filepath.exists():
         raise HTTPException(status_code=404, detail="Receipt file is missing on the server.")
