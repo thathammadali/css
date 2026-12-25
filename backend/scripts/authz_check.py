@@ -2,13 +2,14 @@ import os
 import secrets
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import httpx
 
 BASE = os.environ.get("API_BASE", "http://127.0.0.1:8000")
 results: list[tuple[str, str, str]] = []
 created_emails: list[str] = []
+created_event_ids: list[int] = []
 
 
 def check(name: str, ok: bool, detail: str = "") -> None:
@@ -102,11 +103,45 @@ def signup_throwaway(client: httpx.Client, email: str, password: str) -> bool:
     return False
 
 
-def create_victim_registration(client: httpx.Client, admin: dict) -> tuple[int | None, str | None]:
+def create_open_free_event(client: httpx.Client, super_admin: dict) -> tuple[int, None] | None:
+    """Creates and publishes a free standalone event whose session is still in the future. Needs super_admin to publish."""
+    now = datetime.now(timezone.utc)
+    body = {
+        "event": {"title": "ZZ authz_check free event"},
+        "session": {
+            "title": "ZZ authz_check session",
+            "starts_at": (now + timedelta(days=3)).isoformat(),
+            "ends_at": (now + timedelta(days=3, hours=2)).isoformat(),
+        },
+    }
+    created = client.post("/events/standalone", headers=super_admin, json=body)
+    if created.status_code != 201:
+        step_failed("create test event", created)
+        return None
+    event_id = created.json()["id"]
+    created_event_ids.append(event_id)
+    published = client.post(f"/events/{event_id}/publish", headers=super_admin)
+    if published.status_code != 200:
+        step_failed("publish test event", published)
+        return None
+    sessions = client.get(f"/events/{event_id}/sessions", headers=super_admin)
+    if sessions.status_code != 200 or not sessions.json():
+        step_failed("list sessions of test event", sessions)
+        return None
+    print(f"  created test event {event_id}")
+    return sessions.json()[0]["id"], None
+
+
+def create_victim_registration(
+    client: httpx.Client, admin: dict, super_admin: dict | None = None
+) -> tuple[int | None, str | None]:
     picked = find_free_open_session(client, admin)
+    if picked is None and super_admin is not None:
+        picked = create_open_free_event(client, super_admin)
     if picked is None:
-        print("no free open event available, create one")
-        return None, "no free open event available, create one"
+        reason = "no free open event available (set SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD so the check can create one)"
+        print(reason)
+        return None, reason
     session_id, form = picked
 
     email = f"zz_test_{secrets.token_hex(4)}@test.com"
@@ -190,7 +225,11 @@ def main() -> int:
         code = client.put(settings_path, headers=student, json={}).status_code
         check(f"student PUT {settings_path} -> 403", code == 403, str(code))
 
-        victim_reg_id, skip_reason = create_victim_registration(client, admin)
+        super_admin = None
+        if os.environ.get("SUPER_ADMIN_EMAIL") and os.environ.get("SUPER_ADMIN_PASSWORD"):
+            sa_token = login(client, os.environ["SUPER_ADMIN_EMAIL"], os.environ["SUPER_ADMIN_PASSWORD"])
+            super_admin = {"Authorization": f"Bearer {sa_token}"} if sa_token else None
+        victim_reg_id, skip_reason = create_victim_registration(client, admin, super_admin)
         if victim_reg_id is None and skip_reason:
             skip("second student registration setup", skip_reason)
         elif victim_reg_id is None:
@@ -225,9 +264,15 @@ def main() -> int:
         ]
         check("rapid wrong-password logins end in 429", codes[-1] == 429, str(codes))
 
+        for event_id in created_event_ids:
+            if super_admin is not None:
+                client.patch(f"/events/{event_id}/finish", headers=super_admin)
+
     width = max(len(name) for name, _, _ in results)
     for name, status, detail in results:
         print(f"{status.ljust(7)}  {name.ljust(width)}  {detail}")
+    for event_id in created_event_ids:
+        print(f"Test event left in database (finished, has a registration): {event_id}")
     for email in created_emails:
         print(f"Throwaway student left in database (delete later): {email}")
     return 0 if all(status != "FAIL" for _, status, _ in results) else 1

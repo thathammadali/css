@@ -53,6 +53,10 @@ def session_status(event_session, now: datetime | None = None) -> str:
     return "concluded"
 
 
+def session_has_ended(event_session, now: datetime | None = None) -> bool:
+    return (now or _now()) >= event_session.ends_at
+
+
 def registration_closed_reason(event_session, now: datetime | None = None) -> str | None:
     """Why registration is closed, or None when open. The first failing check wins, in route order."""
     now = now or _now()
@@ -61,7 +65,7 @@ def registration_closed_reason(event_session, now: datetime | None = None) -> st
         return "event_finished"
     if event.status != "PUBLISHED":
         return "event_not_published"
-    if now >= event_session.ends_at:
+    if session_has_ended(event_session, now):
         return "session_ended"
     if event.registration_deadline is not None and now > event.registration_deadline:
         return "deadline_passed"

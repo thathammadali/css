@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
@@ -8,7 +9,7 @@ from auth import get_current_user, require_roles
 from database import get_db
 from forms import validate_answers
 from models import EventSession, Registration, User
-from seats import CLOSED_REASONS, EVENT_LEVEL_REASONS, registration_closed_reason
+from seats import CLOSED_REASONS, EVENT_LEVEL_REASONS, registration_closed_reason, session_has_ended
 from schemas import (
     AnswersUpdate,
     AttendanceBulk,
@@ -49,6 +50,15 @@ def _closed(reason: str) -> HTTPException:
     return HTTPException(status_code=code, detail=message)
 
 
+def _remove_receipt(filename: str) -> None:
+    from payments import UPLOAD_DIR  # imported here: payments imports this module
+
+    try:
+        (UPLOAD_DIR / Path(filename).name).unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
 router = APIRouter(prefix="/registrations", tags=["registrations"])
 
 
@@ -84,7 +94,7 @@ def register_for_session(
         .filter(Registration.session_id == session_id, Registration.user_id == user.id)
         .first()
     )
-    if existing:
+    if existing and existing.status != "CANCELLED":
         raise HTTPException(status_code=409, detail="You are already registered for this session.")
     if reason is not None:
         raise _closed(reason)
@@ -95,17 +105,35 @@ def register_for_session(
         answers = validate_answers(event.form_schema, data.answers)
 
     initial_status = "CONFIRMED" if event_session.fee_amount == 0 else "PAYMENT_PENDING"
-    registration = Registration(session_id=session_id, user_id=user.id, status=initial_status)
-    if answers is not None:
+    old_receipt = None
+    if existing is not None:
+        # Re-registering after a cancel: reuse the cancelled row as a fresh registration.
+        registration = existing
+        old_receipt = registration.receipt_path
+        registration.status = initial_status
+        registration.receipt_path = None
+        registration.payment_rejection_reason = None
+        registration.reviewed_by = None
+        registration.reviewed_at = None
+        registration.attended = False
+        registration.edit_count = 0
         registration.answers = answers
-        registration.answers_form_version = event.form_version
-        registration.answers_updated_at = now
-    db.add(registration)
+        registration.answers_form_version = event.form_version if answers is not None else None
+        registration.answers_updated_at = now if answers is not None else None
+    else:
+        registration = Registration(session_id=session_id, user_id=user.id, status=initial_status)
+        if answers is not None:
+            registration.answers = answers
+            registration.answers_form_version = event.form_version
+            registration.answers_updated_at = now
+        db.add(registration)
     try:
         db.commit()
     except IntegrityError:
         db.rollback()
         raise HTTPException(status_code=409, detail="You are already registered for this session.")
+    if old_receipt:
+        _remove_receipt(old_receipt)
     db.refresh(registration)
     return to_registration_out(registration)
 
@@ -157,6 +185,13 @@ def cancel_registration(
         raise HTTPException(status_code=403, detail="You can only cancel your own registration.")
     if registration.status == "CANCELLED":
         raise HTTPException(status_code=400, detail="This registration is already cancelled.")
+    if registration.attended:
+        raise HTTPException(
+            status_code=400,
+            detail="Attendance has already been marked; this registration can no longer be cancelled.",
+        )
+    if session_has_ended(registration.session):
+        raise HTTPException(status_code=400, detail="This session has already ended.")
     registration.status = "CANCELLED"
     db.commit()
     db.refresh(registration)
