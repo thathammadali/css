@@ -114,7 +114,38 @@ class EventSession(Base):
 
     @property
     def registered_count(self) -> int:
-        return sum(1 for r in self.registrations if r.status in ("CONFIRMED", "PAYMENT_PENDING"))
+        import seats
+
+        return seats.seats_taken(self)
+
+    # Computed, read-only. All logic lives in seats.py.
+    @property
+    def seats_remaining(self) -> int | None:
+        import seats
+
+        return seats.seats_remaining(self)
+
+    @property
+    def is_full(self) -> bool:
+        import seats
+
+        return seats.is_full(self)
+
+    @property
+    def registration_closed_reason(self) -> str | None:
+        import seats
+
+        return seats.registration_closed_reason(self)
+
+    @property
+    def registration_open(self) -> bool:
+        return self.registration_closed_reason is None
+
+    @property
+    def status(self) -> str:
+        import seats
+
+        return seats.session_status(self)
 
 
 class Assignment(Base):

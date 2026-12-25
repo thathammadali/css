@@ -292,6 +292,13 @@ class SessionOut(BaseModel):
     account_number: str | None = None
     payment_instructions: str | None = None
     registered_count: int = 0
+    seats_remaining: int | None = None  # null = unlimited
+    is_full: bool = False
+    registration_open: bool = False
+    registration_closed_reason: (
+        Literal["event_not_published", "event_finished", "session_ended", "deadline_passed", "full"] | None
+    ) = None
+    status: Literal["upcoming", "live", "concluded"] = "upcoming"  # from starts_at/ends_at only
     session_type: LookupRef | None = None
 
     @field_validator("meeting_links", mode="before")

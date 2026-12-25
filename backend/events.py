@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from auth import get_current_user_optional, require_roles
 from database import get_db
+from seats import seats_taken
 from models import (
     Assignment,
     AssignmentSubmission,
@@ -386,7 +387,7 @@ def update_session(
     if event_session.ends_at <= event_session.starts_at:
         db.rollback()
         raise HTTPException(status_code=400, detail="Session end time must be after the start time.")
-    if event_session.capacity and event_session.capacity < event_session.registered_count:
+    if event_session.capacity and event_session.capacity < seats_taken(event_session):
         db.rollback()
         raise HTTPException(status_code=400, detail="Capacity cannot be lower than the current registrations.")
     db.commit()

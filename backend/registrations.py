@@ -1,12 +1,14 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session as DBSession
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session as DBSession, selectinload
 
 from auth import get_current_user, require_roles
 from database import get_db
 from forms import validate_answers
 from models import EventSession, Registration, User
+from seats import CLOSED_REASONS, EVENT_LEVEL_REASONS, registration_closed_reason
 from schemas import (
     AnswersUpdate,
     AttendanceBulk,
@@ -42,6 +44,11 @@ def to_registration_out(registration: Registration) -> RegistrationOut:
     )
 
 
+def _closed(reason: str) -> HTTPException:
+    code, message = CLOSED_REASONS[reason]
+    return HTTPException(status_code=code, detail=message)
+
+
 router = APIRouter(prefix="/registrations", tags=["registrations"])
 
 
@@ -56,14 +63,22 @@ def register_for_session(
     db: DBSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    event_session = db.get(EventSession, session_id)
+    # Lock the session row so the seat count and the insert cannot interleave with another registration.
+    event_session = (
+        db.query(EventSession)
+        .filter(EventSession.id == session_id)
+        .options(selectinload(EventSession.registrations))
+        .populate_existing()
+        .with_for_update(of=EventSession)
+        .first()
+    )
     if event_session is None:
         raise HTTPException(status_code=404, detail="Session not found.")
-    if event_session.event.status == "FINISHED":
-        raise HTTPException(status_code=400, detail="This event is finished and no longer accepts registrations.")
-    if event_session.event.status != "PUBLISHED":
-        raise HTTPException(status_code=400, detail="This event is not open for registration.")
-
+    event = event_session.event
+    now = datetime.now(timezone.utc)
+    reason = registration_closed_reason(event_session, now)
+    if reason in EVENT_LEVEL_REASONS:
+        raise _closed(reason)
     existing = (
         db.query(Registration)
         .filter(Registration.session_id == session_id, Registration.user_id == user.id)
@@ -71,15 +86,8 @@ def register_for_session(
     )
     if existing:
         raise HTTPException(status_code=409, detail="You are already registered for this session.")
-
-    now = datetime.now(timezone.utc)
-    event = event_session.event
-    deadline = event.registration_deadline
-    if deadline is not None and now > deadline:
-        raise HTTPException(status_code=400, detail="The registration deadline has passed.")
-    capacity = event_session.capacity or event.capacity
-    if capacity and capacity > 0 and event_session.registered_count >= capacity:
-        raise HTTPException(status_code=409, detail="This session is full.")
+    if reason is not None:
+        raise _closed(reason)
     answers = None
     if event.form_schema is not None:
         if data is None:
@@ -93,7 +101,11 @@ def register_for_session(
         registration.answers_form_version = event.form_version
         registration.answers_updated_at = now
     db.add(registration)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="You are already registered for this session.")
     db.refresh(registration)
     return to_registration_out(registration)
 
