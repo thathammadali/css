@@ -1,6 +1,6 @@
 # SEMS Frontend Handoff: Review Fixes (Dec 2026)
 
-Last updated: 20 Dec 2026
+Last updated: 25 Dec 2026 (B7 seats and B8 resources/tasks/discussion are READY)
 Branch: `fix/errors-review`
 Repo: https://github.com/thathammadali/css
 
@@ -51,11 +51,11 @@ Stack history, so nobody is confused: Next.js was planned at the start, the team
 | E3 | Admin page to edit/delete Category and Type options | DONE | F6 |
 | E4 | "Created by 1" must show the name | DONE | F6 |
 | E5 | Standalone events as well as multi-session events | DONE | F6 |
-| E6 | "Capacity Full 0/60" seats glitch | IN PROGRESS (B7) | F7 |
-| E7 | Waitlist says "registration deadline has passed" | IN PROGRESS (B7) | F7 |
-| E8 | Resources, tasks, discussions can't be managed or seen | PLANNED (B8) | F8 |
+| E6 | "Capacity Full 0/60" seats glitch | DONE (B7) | F7 |
+| E7 | Waitlist says "registration deadline has passed" | DONE (B7, waitlist removed) | F7 |
+| E8 | Resources, tasks, discussions can't be managed or seen | DONE (B8) | F8 |
 
-Do not start F7 or F8 until Areeha marks the backend part READY in this file.
+F7 and F8 are READY: the backend parts are finished (sections 6 and 7).
 
 ---
 
@@ -149,7 +149,14 @@ Commits so far: login hardening (generic errors), draft and private-data hiding 
 | Lookups | `POST`, `PATCH /{id}`, `DELETE /{id}` on both | admin, super_admin |
 | Registrations | `POST /registrations/sessions/{sid}`, `GET /registrations/me`, `GET /registrations/{id}`, cancel, answers, receipt upload and download | logged-in owner (admin can read all) |
 | Admin ops | approve/reject payments, attendance, `GET /registrations/sessions/{sid}/all` | admin, super_admin |
-| Assignments | list, create, submit, submissions | see `/docs` |
+| Tasks | `GET /sessions/{sid}/assignments`, `GET /assignments/{id}` | session members |
+| Tasks | `POST /sessions/{sid}/assignments`, `PATCH /assignments/{id}`, `DELETE /assignments/{id}` | admin, super_admin |
+| Tasks | `POST /assignments/{id}/submit`, submissions list and file download | see `/docs` |
+| Resources | `GET /sessions/{sid}/resources`, `GET /resources/{id}/file` | session members |
+| Resources | `POST /sessions/{sid}/resources`, `DELETE /resources/{id}` | admin, super_admin |
+| Discussion | `GET /sessions/{sid}/posts` (`?kind=`, `limit`, `offset`), `POST /sessions/{sid}/comments` | session members |
+| Discussion | `POST /sessions/{sid}/announcements` | admin, super_admin |
+| Discussion | `DELETE /posts/{id}` | the author, or admin / super_admin |
 | Certificates | issue, bulk, revoke, reinstate, template, settings | admin, super_admin |
 | Certificates | `GET /certificates/me`, `GET /certificates/verify/{code}` | owner; verify is public |
 | Users | `GET /users`, `PATCH /users/{id}/status` | admin, super_admin |
@@ -178,9 +185,77 @@ Commits so far: login hardening (generic errors), draft and private-data hiding 
 - **Finished events stay hidden from guests** (decision: no public archive for now).
 - **Receipts and submissions** are uploaded as multipart (PDF, JPG or PNG, max 5 MB) and downloaded only through authenticated endpoints.
 
-### Not ready yet (do not build against these)
-- **B7, seats/deadline/status.** Planned session fields: `registered_count`, `seats_remaining`, `is_full`, `registration_open`, `status` (`upcoming` | `live` | `concluded`). There is no waitlist. Names may change until marked READY.
-- **B8, resources, tasks, discussions.** Planned: session resources (file or link), task edit/delete, comments and announcements. Not available yet.
+### Seats, registration and session status (B7) [READY]
+
+Every session object (from `GET /events/{id}/sessions`, create, update) now carries these read-only fields. They are the same for guests, students and admins. **Never compute them in the frontend.**
+
+| Field | Type | Meaning |
+|---|---|---|
+| `registered_count` | int | Seats taken. CONFIRMED, PAYMENT_PENDING and PAYMENT_REJECTED hold a seat; CANCELLED does not. |
+| `capacity` | int or null | The session's own capacity, or null. |
+| `seats_remaining` | int or null | `null` means unlimited. Never negative. |
+| `is_full` | bool | Always false when unlimited. |
+| `registration_open` | bool | Can a new registration be made right now? |
+| `registration_closed_reason` | null or string | `event_not_published`, `event_finished`, `session_ended`, `deadline_passed`, `full`. Use it for the message under a disabled button. |
+| `status` | `"upcoming"` \| `"live"` \| `"concluded"` | From the session's own start and end time only. It has nothing to do with the deadline or the seats. Not the same as the event's `status`. |
+
+Wording to use (one message per reason, no waitlist wording anywhere):
+- `full` -> "This session is full."
+- `deadline_passed` -> "The registration deadline has passed."
+- `session_ended` -> "This session has ended."
+- `event_finished` / `event_not_published` -> "Registration is closed."
+
+Registration rules the UI must reflect (`POST /registrations/sessions/{sid}`):
+- Check order on the server: event finished (400), not published (400), already registered (409), session ended (400), deadline passed (400), full (409), then the form. Show the server's `detail` text; do not guess which one it was.
+- The last seat is decided atomically on the server. Two people can click at once; one gets 409 "full". Handle it: refresh the session and show the message.
+- **Cancelled users can register again.** The same registration row is reused and returns 201. Do not hide the Register button just because the user once cancelled.
+- A registration that is not cancelled returns 409 "already registered".
+- **Cancel** (`POST /registrations/{id}/cancel`) returns 400 if attendance is already marked, or if the session has ended. Hide or disable Cancel in those cases and show the server message if it still happens.
+- The registration `status` values are unchanged (CONFIRMED, PAYMENT_PENDING, PAYMENT_REJECTED, CANCELLED, and so on).
+
+### Resources, tasks and discussion (B8) [READY]
+
+**Who can see these ("session members").** Admins and super admins, plus students whose registration on that session is **CONFIRMED**. Everyone else gets **404** (not 403, not an empty list): guests, students who are not registered, and students still on PAYMENT_PENDING or PAYMENT_REJECTED. A student sees the tabs' content only after an admin approves their payment. For a guest with no token the answer is 401, as everywhere else. In the UI, show the Resources / Tasks / Discussion tabs only to members; a 404 on these calls means "you may not see this", not "something is broken".
+
+**Resources**
+- `GET /sessions/{sid}/resources` returns a list, newest first:
+```json
+{"id": 4, "session_id": 7, "title": "Week 1 slides", "kind": "file",
+ "url": null, "original_filename": "week1.pdf", "created_by": 2,
+ "created_at": "2026-12-25T10:00:00+05:00"}
+```
+  For `kind: "link"`, `url` is set and `original_filename` is null.
+- Add a **link** (admin): `POST /sessions/{sid}/resources` with `Content-Type: application/json` and `{"title": "Slides", "url": "https://example.com"}`. Title is 3 to 120 characters. Only `http` and `https` URLs are accepted (anything else is 422).
+- Add a **file** (admin): the same endpoint as `multipart/form-data` with fields `title` and `file`. Allowed: pdf, png, jpg, pptx, docx, zip. Max 10 MB. The server checks the file's real content, so renaming a file does not work (400). Do not set the `Content-Type` header yourself for multipart; let the browser add the boundary.
+- **Download** `GET /resources/{id}/file` needs the token, so a plain `<a href>` does not work. `fetch` it with the `Authorization` header, turn the response into a blob, then trigger the download (same way receipts work). Use `original_filename` as the file name.
+- Delete (admin): `DELETE /resources/{id}`. It also removes the file from the server.
+
+**Tasks**
+- `GET /sessions/{sid}/assignments` (members) and `GET /assignments/{id}` (members) return:
+```json
+{"id": 3, "session_id": 7, "title": "Build a REST API", "description": "...",
+ "deadline": "2026-12-30T23:59:00+05:00", "created_at": "2026-12-25T10:00:00+05:00"}
+```
+- Create `POST /sessions/{sid}/assignments` with `{title, description?, deadline}` (admin).
+- **Edit** `PATCH /assignments/{id}` with any of `title`, `description`, `deadline` (admin). A blank title or a null deadline is rejected (422).
+- **Delete** `DELETE /assignments/{id}` (admin). If students already submitted, it returns **409** "This task has submissions and cannot be deleted." Show that text; do not offer a force delete.
+- Submitting and the submission list are unchanged.
+
+**Discussion and announcements** (one list, two kinds)
+- `GET /sessions/{sid}/posts` returns newest first. Optional `?kind=announcement` or `?kind=comment`, `limit` (default 50, max 100) and `offset`:
+```json
+{"id": 12, "session_id": 7, "user_id": 5, "kind": "comment",
+ "body": "Will the recording be shared?", "author_full_name": "Ayesha Khan",
+ "author_role": "student", "created_at": "2026-12-25T11:00:00+05:00", "edited_at": null}
+```
+- Post a comment (members): `POST /sessions/{sid}/comments` with `{"body": "..."}`. Post an announcement (admin only): `POST /sessions/{sid}/announcements`, same body. Body is 1 to 2000 characters.
+- Show announcements pinned or visually distinct from comments.
+- `DELETE /posts/{id}`: the author or an admin. Anyone else gets 404. Show the delete button only on your own posts, and on every post for admins. There is no edit.
+- Posting is limited to 10 per minute per user. The 11th returns **429**: show "You're posting too fast, try again in a minute."
+- **Post bodies are plain text.** Render them as text. Never use `dangerouslySetInnerHTML` or turn them into HTML. React escaping is the protection; do not bypass it.
+
+### Backend status
+Everything the president listed on the backend side is done. If you hit a case this file does not cover, post the request and response and stop.
 
 ---
 
@@ -230,13 +305,23 @@ Spec in section 8.
 - New admin page **Manage Categories & Types** (admin and super_admin only): list, add, rename, delete with confirmation. A 409 shows "In use by N events/sessions".
 - Done when: an admin can create both event kinds, add a custom category and type, rename and delete them, and sees the creator's name; students and guests never see admin pages.
 
-### F7. Seats and registration UI [WAIT for B7]
-- Use the backend's `registered_count`, `seats_remaining`, `is_full`, `registration_open` and `status`. Do not compute them.
-- Show "X / Y seats". Show "Full" only when `is_full` is true. When `registration_open` is false show "Registration closed" and hide the register button.
-- Remove the Priority Waitlist button and flow completely. There is no waitlist.
+### F7. Seats and registration UI [READY, after F4]
+- Use the backend fields from "Seats, registration and session status (B7)" exactly: `registered_count`, `capacity`, `seats_remaining`, `is_full`, `registration_open`, `registration_closed_reason`, `status`. Do not compute any of them.
+- Show "X / Y seats" when there is a capacity, and "Unlimited" or just the registered count when `seats_remaining` is null. Never show "Full" unless `is_full` is true. This fixes the "Capacity Full 0/60" bug.
+- The "Upcoming / Live / Concluded" badge comes from `status` only. This fixes the future session showing "Concluded".
+- When `registration_open` is false: hide or disable Register and show the message for `registration_closed_reason`.
+- Remove the Priority Waitlist button, modal and every waitlist string. There is no waitlist.
+- Allow registering again after a cancel. Handle 409 "full" on click by refreshing the session and showing the message.
+- Cancel is hidden or disabled once attendance is marked or the session has ended.
+- Done when: a full session shows Full and "This session is full."; a past-deadline session shows the deadline message and not Full; a future session never says Concluded; nothing mentions a waitlist.
 
-### F8. Session tabs: resources, tasks, discussion [WAIT for B8]
-- Wire the Resources, Tasks and Discussion & Announcements tabs to the backend. Tab counts come from the API. Add loading, empty and error states. Admins add, edit, delete. Registered students read, and comment in Discussion. Everyone else sees nothing.
+### F8. Session tabs: resources, tasks, discussion [READY, after F4]
+- Wire the Resources, Tasks and Discussion & Announcements tabs to the endpoints in "Resources, tasks and discussion (B8)". Tab counts come from the list lengths. Add loading, empty and error states to each tab.
+- Admins: add link, upload file, delete resource; create, edit and delete tasks (show the 409 text); post announcements; delete any post.
+- Confirmed students: read resources and tasks, download files through the authenticated blob flow, submit tasks, post comments, delete their own comments.
+- Everyone else does not see the tabs. A 404 from these endpoints is "not allowed", never a crash and never mock data.
+- Remove any mock-data fallback behind these tabs (including `eligibilityService` mock returns and `src/data/mock*.ts` for tasks and attendance) once they are wired.
+- Done when: an admin can add a link and a PDF, edit and delete a task, post an announcement; a confirmed student sees them and can comment and delete their own comment; a PAYMENT_PENDING student and a guest see none of it.
 
 ---
 
@@ -269,6 +354,12 @@ Rules:
 - Showing "Guest" as a role anywhere.
 - Silently falling back to mock data when a request fails.
 - Calling a protected endpoint as a guest. It returns 401.
+- Computing seats, "full" or "concluded" in the UI. Use the session fields from the backend.
+- Treating 404 on resources, tasks or posts as an error. It means the user is not a confirmed member.
+- Downloading resource files with a plain link. They need the `Authorization` header (fetch, blob, save).
+- Setting `Content-Type` by hand on multipart uploads. Let the browser set it.
+- Rendering post bodies as HTML. They are plain text.
+- Hiding Register forever after a cancel. Re-registering is allowed.
 
 ---
 

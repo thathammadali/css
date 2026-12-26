@@ -114,7 +114,38 @@ class EventSession(Base):
 
     @property
     def registered_count(self) -> int:
-        return sum(1 for r in self.registrations if r.status in ("CONFIRMED", "PAYMENT_PENDING"))
+        import seats
+
+        return seats.seats_taken(self)
+
+    # Computed, read-only. All logic lives in seats.py.
+    @property
+    def seats_remaining(self) -> int | None:
+        import seats
+
+        return seats.seats_remaining(self)
+
+    @property
+    def is_full(self) -> bool:
+        import seats
+
+        return seats.is_full(self)
+
+    @property
+    def registration_closed_reason(self) -> str | None:
+        import seats
+
+        return seats.registration_closed_reason(self)
+
+    @property
+    def registration_open(self) -> bool:
+        return self.registration_closed_reason is None
+
+    @property
+    def status(self) -> str:
+        import seats
+
+        return seats.session_status(self)
 
 
 class Assignment(Base):
@@ -189,6 +220,34 @@ class Registration(Base):
     @property
     def user_primary_email(self) -> str:
         return self.user.primary_email
+
+
+class SessionResource(Base):
+    __tablename__ = "session_resources"
+
+    id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(Integer, ForeignKey("sessions.id"), nullable=False, index=True)
+    title = Column(String(120), nullable=False)
+    kind = Column(String(10), nullable=False)  # link | file
+    url = Column(String(500), nullable=True)
+    file_path = Column(String, nullable=True)  # stored filename inside uploads/resources
+    original_filename = Column(String, nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class SessionPost(Base):
+    __tablename__ = "session_posts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(Integer, ForeignKey("sessions.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    kind = Column(String(12), nullable=False)  # announcement | comment
+    body = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    edited_at = Column(DateTime(timezone=True), nullable=True)
+
+    user = relationship("User")
 
 
 class Certificate(Base):
