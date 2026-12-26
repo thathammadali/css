@@ -4,7 +4,7 @@
  */
 
 import { RegistrationFormConfig } from '../types';
-import { DEFAULT_REGISTRATION_FORM } from '../data/mockForms';
+import { DEFAULT_REGISTRATION_FORM } from '../data/defaultRegistrationForm';
 import { auditService } from './userService';
 import { notificationService } from './notificationService';
 

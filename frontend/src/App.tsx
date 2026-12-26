@@ -38,7 +38,7 @@ import {
   CertificateItem,
   RegistrationFormConfig,
 } from './types';
-import { DEFAULT_REGISTRATION_FORM } from './data/mockForms';
+import { DEFAULT_REGISTRATION_FORM } from './data/defaultRegistrationForm';
 import { getRoleDisplayName } from './utils/roleUtils';
 import { DEMO_MODE } from './config';
 import { eventService } from './services/eventService';

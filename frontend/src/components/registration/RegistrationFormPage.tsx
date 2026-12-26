@@ -266,6 +266,18 @@ export const RegistrationFormPage: React.FC<RegistrationFormPageProps> = ({
         return;
       }
 
+      if (field.id === 'f-secondary-email' && val) {
+        if (!isValidEmail(val)) {
+          newErrors[field.id] = INVALID_EMAIL_MESSAGE;
+          return;
+        }
+        const primaryVal = (formValues['f-email'] || '').trim().toLowerCase();
+        if (primaryVal && val.toLowerCase() === primaryVal) {
+          newErrors[field.id] = 'Secondary email must differ from primary email.';
+          return;
+        }
+      }
+
       if (val && field.validation) {
         const v = field.validation;
         if (v.minLength && val.length < v.minLength) {

@@ -24,9 +24,9 @@ export const DEFAULT_REGISTRATION_FORM: RegistrationFormConfig = {
     },
     {
       id: 'f-secondary-email',
-      label: 'Secondary Personal Email (Permanent post-graduation access)',
+      label: 'Secondary Personal Email (optional)',
       type: 'email',
-      required: true,
+      required: false,
       placeholder: 'personal.email@gmail.com',
     },
     {
