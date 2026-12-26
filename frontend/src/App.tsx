@@ -553,7 +553,7 @@ export default function App() {
       // Safe fallback
     }
     showNotification('Logged out successfully. Please sign in to continue.');
-    navigate('#/login');
+    navigate('/login');
   };
 
   // Token expired or revoked: apiFetch fires this event after a 401 on a logged-in request.
@@ -580,7 +580,7 @@ export default function App() {
 
   const handleNavigateToSession = (sessionId: string) => {
     setTargetSessionId(sessionId);
-    navigate(`#/sessions/${sessionId}`);
+    navigate(`/sessions/${sessionId}`);
   };
 
   const handleOpenAuth = (mode: 'login' | 'signup' = 'login') => {
@@ -650,9 +650,9 @@ export default function App() {
         <LoginPage
           initialMode={currentScreen === 'signup' ? 'signup' : 'signin'}
           onSuccessLogin={handleLoginSuccess}
-          onNavigateToSignup={() => navigate('#/signup')}
-          onNavigateToSessions={() => navigate('#/sessions')}
-          onNavigateToAbout={() => navigate('#/about')}
+          onNavigateToSignup={() => navigate('/signup')}
+          onNavigateToSessions={() => navigate('/sessions')}
+          onNavigateToAbout={() => navigate('/about')}
           onForgotPassword={(email) =>
             showNotification(`Password reset link dispatched to ${email}`)
           }
@@ -674,7 +674,7 @@ export default function App() {
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                onClick={() => navigate('#/about')}
+                onClick={() => navigate('/about')}
                 className="px-3.5 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.16] text-xs font-inter text-white transition-all cursor-pointer"
               >
                 About
@@ -704,7 +704,7 @@ export default function App() {
                 );
               }}
               onReloadRegistrants={reloadRegistrants}
-              onNavigateHome={() => navigate('#/login')}
+              onNavigateHome={() => navigate('/login')}
               onNavigateToAuth={(mode) => handleOpenAuth(mode)}
               onNotify={showNotification}
               initialSelectedSessionId={targetSessionId}
@@ -745,7 +745,7 @@ export default function App() {
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                onClick={() => navigate('#/sessions')}
+                onClick={() => navigate('/sessions')}
                 className="px-3.5 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.16] text-xs font-inter text-white transition-all cursor-pointer"
               >
                 Browse Sessions
@@ -768,7 +768,7 @@ export default function App() {
               registrants={registrants}
               targetCertificateId={targetCertificateId}
               isVerifyMode={true}
-              onBack={() => navigate('#/sessions')}
+              onBack={() => navigate('/sessions')}
               onNotify={showNotification}
             />
           </main>
@@ -831,7 +831,7 @@ export default function App() {
               }
               isLoggedIn={user?.isLoggedIn ?? false}
               isBackendConnected={Boolean(user?.isBackendConnected)}
-              onOpenProfile={() => navigate('#/profile')}
+              onOpenProfile={() => navigate('/profile')}
               onOpenAuth={() => handleOpenAuth('login')}
               onLogout={handleLogout}
               onNavigateTab={(tab) => navigate(tabToHash(tab))}
@@ -864,14 +864,14 @@ export default function App() {
                 onNotify={showNotification}
                 onNavigateToAuth={handleOpenAuth}
                 onNavigateToSession={handleNavigateToSession}
-                onNavigateToSessionsList={() => navigate('#/sessions')}
-                onNavigateToEvents={() => navigate('#/sessions')}
-                onNavigateToFormBuilder={() => navigate('#/form-builder')}
-                onNavigateToRegistrants={() => navigate('#/registrants')}
-                onNavigateToCertificates={() => navigate('#/certificates')}
-                onNavigateToUsers={() => navigate('#/users')}
+                onNavigateToSessionsList={() => navigate('/sessions')}
+                onNavigateToEvents={() => navigate('/sessions')}
+                onNavigateToFormBuilder={() => navigate('/form-builder')}
+                onNavigateToRegistrants={() => navigate('/registrants')}
+                onNavigateToCertificates={() => navigate('/certificates')}
+                onNavigateToUsers={() => navigate('/users')}
                 onNavigateToCreateSession={() => {
-                  navigate('#/sessions');
+                  navigate('/sessions');
                 }}
                 onApproveEvent={async (evtId) => {
                   if (currentRole !== 'super_admin') {
@@ -922,7 +922,7 @@ export default function App() {
                   );
                 }}
                 onReloadRegistrants={reloadRegistrants}
-                onNavigateHome={() => navigate('#/home')}
+                onNavigateHome={() => navigate('/home')}
                 onNavigateToAuth={handleOpenAuth}
                 onNotify={showNotification}
                 initialSelectedSessionId={targetSessionId}
@@ -945,8 +945,8 @@ export default function App() {
                 <AccessDeniedPage
                   currentRole={currentRole}
                   requiredRole="Administrator"
-                  onNavigateHome={() => navigate('#/home')}
-                  onNavigateSessions={() => navigate('#/sessions')}
+                  onNavigateHome={() => navigate('/home')}
+                  onNavigateSessions={() => navigate('/sessions')}
                 />
               ) : (
                 <FormBuilderPage
@@ -956,7 +956,7 @@ export default function App() {
                     setFormConfig(newConfig);
                     showNotification(`Published form: "${newConfig.formName}" with ${newConfig.fields.length} fields.`);
                   }}
-                  onBack={() => navigate('#/home')}
+                  onBack={() => navigate('/home')}
                   onNotify={showNotification}
                 />
               )}
@@ -978,7 +978,7 @@ export default function App() {
                 currentUserEmail={user?.primaryEmail || user?.email}
                 currentUserName={user?.name}
                 onReloadRegistrants={reloadRegistrants}
-                onBack={() => navigate('#/home')}
+                onBack={() => navigate('/home')}
                 onNotify={showNotification}
                 onNavigateToSession={handleNavigateToSession}
               />
@@ -998,8 +998,8 @@ export default function App() {
                 <AccessDeniedPage
                   currentRole={currentRole}
                   requiredRole="Administrator"
-                  onNavigateHome={() => navigate('#/home')}
-                  onNavigateSessions={() => navigate('#/sessions')}
+                  onNavigateHome={() => navigate('/home')}
+                  onNavigateSessions={() => navigate('/sessions')}
                 />
               ) : (
                 <PaymentReviewPage
@@ -1008,7 +1008,7 @@ export default function App() {
                   currentUserEmail={user?.primaryEmail || user?.email}
                   currentUserName={user?.name}
                   onReloadRegistrants={reloadRegistrants}
-                  onBack={() => navigate('#/home')}
+                  onBack={() => navigate('/home')}
                   onNotify={showNotification}
                   onNavigateToSession={handleNavigateToSession}
                 />
@@ -1038,7 +1038,7 @@ export default function App() {
                 }}
                 onUpdateCertificates={(updated) => setCertificates(updated)}
                 onUpdateRegistrants={(updated) => setRegistrants(updated)}
-                onBack={() => navigate('#/home')}
+                onBack={() => navigate('/home')}
                 onNotify={showNotification}
               />
             </motion.div>
@@ -1102,7 +1102,7 @@ export default function App() {
                 user={user}
                 activeTheme={activeTheme}
                 onSelectTheme={(th) => setTheme(th)}
-                onBack={() => navigate('#/home')}
+                onBack={() => navigate('/home')}
                 onOpenAuthModal={() => handleOpenAuth('login')}
                 onUpdateUser={handleUpdateUser}
                 onLogout={handleLogout}
@@ -1124,15 +1124,15 @@ export default function App() {
                 <AccessDeniedPage
                   currentRole={currentRole}
                   requiredRole="Super Administrator"
-                  onNavigateHome={() => navigate('#/home')}
-                  onNavigateSessions={() => navigate('#/sessions')}
+                  onNavigateHome={() => navigate('/home')}
+                  onNavigateSessions={() => navigate('/sessions')}
                 />
               ) : (
                 <UsersPage
                   currentRole={currentRole}
                   currentUserEmail={user?.primaryEmail || user?.email || 'dean.taylor@university.edu.pk'}
                   onNotify={showNotification}
-                  onBack={() => navigate('#/home')}
+                  onBack={() => navigate('/home')}
                 />
               )}
             </motion.div>

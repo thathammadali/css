@@ -5,11 +5,9 @@ export {
   apiFetch,
   clearStoredSession,
   getApiBaseUrl,
-  getPreviewOrigin,
   getStoredAuthToken,
   jsonRequest,
   readError,
-  setApiBaseUrl,
   setStoredAuthToken,
 } from './client';
 

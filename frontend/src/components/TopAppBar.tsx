@@ -8,12 +8,10 @@ import {
   Sun,
   Moon,
   LogOut,
-  Server,
 } from 'lucide-react';
 import { SemsLogo } from './SemsLogo';
 import { DashboardRole, NavTab } from '../types';
 import { useTheme } from '../context/ThemeContext';
-import { BackendConnectionModal } from './BackendConnectionModal';
 import { THEME_SWATCHES, applyThemeToDocument, THEME_STORAGE_KEY } from '../data/themes';
 
 interface TopAppBarProps {
@@ -45,7 +43,6 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
   const { activeTheme, setTheme, isLightMode, toggleColorMode } = useTheme();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showThemePicker, setShowThemePicker] = useState(false);
-  const [showTunnelModal, setShowTunnelModal] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
   const themeRef = useRef<HTMLDivElement>(null);
 

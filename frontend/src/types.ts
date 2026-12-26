@@ -482,7 +482,7 @@ export interface AuthUser {
   phone?: string;
   institutionAffiliation?: string;
   isBackendConnected?: boolean;
-  authMode?: 'remote' | 'offline_mock';
+  authMode?: 'remote';
 }
 
 export interface FormErrors {

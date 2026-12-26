@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-const TUNNEL_STORAGE_KEY = 'sems_api_tunnel_url';
 const AUTH_TOKEN_KEY = 'sems_auth_token';
 export const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
@@ -16,20 +15,10 @@ export class ApiError extends Error {
   }
 }
 
-/** Base URL: in-app override (dev tunnel modal only) first, then NEXT_PUBLIC_API_BASE_URL. No hardcoded default. */
+/** Base URL from NEXT_PUBLIC_API_BASE_URL. No hardcoded default. */
 export function getApiBaseUrl(): string {
-  if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined') {
-    const override = localStorage.getItem(TUNNEL_STORAGE_KEY);
-    if (override && override.trim()) return override.trim().replace(/\/+$/, '');
-  }
   const envUrl = process.env.NEXT_PUBLIC_API_BASE_URL || '';
   return envUrl.trim().replace(/\/+$/, '');
-}
-
-export function setApiBaseUrl(url: string): void {
-  if (typeof window === 'undefined') return;
-  if (url && url.trim()) localStorage.setItem(TUNNEL_STORAGE_KEY, url.trim().replace(/\/+$/, ''));
-  else localStorage.removeItem(TUNNEL_STORAGE_KEY);
 }
 
 /** Cached signed-in user keys. They live in sessionStorage, so closing the tab signs the user out. */
@@ -81,10 +70,6 @@ export function setStoredAuthToken(token: string | null): void {
   } catch {
     // storage unavailable
   }
-}
-
-export function getPreviewOrigin(): string {
-  return typeof window !== 'undefined' && window.location ? window.location.origin : '';
 }
 
 const ERROR_FIELD_LABELS: Record<string, string> = {
