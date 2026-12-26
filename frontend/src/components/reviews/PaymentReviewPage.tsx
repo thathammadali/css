@@ -488,9 +488,7 @@ export const PaymentReviewPage: React.FC<PaymentReviewPageProps> = ({
               const eligibility = eligibilityService.evaluateCertificateEligibility(reg);
               const passedChecks = [
                 eligibility.checks.registrationConfirmed,
-                eligibility.checks.paymentApproved,
                 eligibility.checks.attendanceCompleted,
-                eligibility.checks.assignmentCompleted,
               ].filter(Boolean).length;
 
               const realSession = findSession(reg.sessionId);
@@ -612,7 +610,7 @@ export const PaymentReviewPage: React.FC<PaymentReviewPageProps> = ({
                       }`}
                     >
                       <Award className="w-3 h-3" />
-                      <span>{eligibility.eligible ? 'Eligible (4/4)' : `Pending (${passedChecks}/4)`}</span>
+                      <span>{eligibility.eligible ? 'Eligible (2/2)' : `Pending (${passedChecks}/2)`}</span>
                     </button>
                   </div>
 
@@ -708,9 +706,7 @@ export const PaymentReviewPage: React.FC<PaymentReviewPageProps> = ({
                   const eligibility = eligibilityService.evaluateCertificateEligibility(reg);
                   const passedChecks = [
                     eligibility.checks.registrationConfirmed,
-                    eligibility.checks.paymentApproved,
                     eligibility.checks.attendanceCompleted,
-                    eligibility.checks.assignmentCompleted,
                   ].filter(Boolean).length;
 
                   const realSession = findSession(reg.sessionId);
@@ -870,10 +866,10 @@ export const PaymentReviewPage: React.FC<PaymentReviewPageProps> = ({
                               ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50'
                               : 'bg-amber-950/80 text-amber-300 border-amber-500/50'
                           }`}
-                          title="Click to inspect 4-point SEMS eligibility details"
+                          title="Click to inspect certificate eligibility (CONFIRMED + attended)"
                         >
                           <Award className="w-3.5 h-3.5" />
-                          <span>{eligibility.eligible ? 'Eligible (4/4)' : `Ineligible (${passedChecks}/4)`}</span>
+                          <span>{eligibility.eligible ? 'Eligible (2/2)' : `Ineligible (${passedChecks}/2)`}</span>
                           <Info className="w-3 h-3 opacity-60" />
                         </button>
                         <div className="text-[10px] text-[var(--text-sec-60)] mt-0.5 max-w-[180px] truncate">
@@ -1250,25 +1246,6 @@ export const PaymentReviewPage: React.FC<PaymentReviewPageProps> = ({
 
               {/* Check 2 */}
               <div className={`p-3 rounded-xl border flex items-start gap-3 ${
-                inspectingEligibility.result.checks.paymentApproved
-                  ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-200'
-                  : 'bg-rose-950/40 border-rose-500/40 text-rose-200'
-              }`}>
-                {inspectingEligibility.result.checks.paymentApproved ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                ) : (
-                  <XCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                )}
-                <div>
-                  <div className="font-semibold text-white">2. Fee Payment Approval</div>
-                  <div className="text-[11px] opacity-80">
-                    {inspectingEligibility.result.details.payment.message}
-                  </div>
-                </div>
-              </div>
-
-              {/* Check 3 */}
-              <div className={`p-3 rounded-xl border flex items-start gap-3 ${
                 inspectingEligibility.result.checks.attendanceCompleted
                   ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-200'
                   : 'bg-rose-950/40 border-rose-500/40 text-rose-200'
@@ -1279,34 +1256,15 @@ export const PaymentReviewPage: React.FC<PaymentReviewPageProps> = ({
                   <XCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
                 )}
                 <div>
-                  <div className="font-semibold text-white">3. Attendance & Participation</div>
+                  <div className="font-semibold text-white">2. Attendance Marked</div>
                   <div className="text-[11px] opacity-80">
                     {inspectingEligibility.result.details.attendance.message}
                   </div>
                 </div>
               </div>
-
-              {/* Check 4 */}
-              <div className={`p-3 rounded-xl border flex items-start gap-3 ${
-                inspectingEligibility.result.checks.assignmentCompleted
-                  ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-200'
-                  : 'bg-rose-950/40 border-rose-500/40 text-rose-200'
-              }`}>
-                {inspectingEligibility.result.checks.assignmentCompleted ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                ) : (
-                  <XCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                )}
-                <div>
-                  <div className="font-semibold text-white">4. Required Assignment Completed On Time</div>
-                  <div className="text-[11px] opacity-80">
-                    {inspectingEligibility.result.details.assignment.message}
-                  </div>
-                </div>
-              </div>
             </div>
 
-            {/* Overall Verdict Banner matching SEMS Phase 3 specification */}
+            {/* Overall Verdict Banner */}
             <div className={`p-3.5 rounded-xl border text-xs ${
               inspectingEligibility.result.eligible
                 ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-300'
@@ -1326,8 +1284,8 @@ export const PaymentReviewPage: React.FC<PaymentReviewPageProps> = ({
               </div>
               <div className="text-[11px] opacity-90 mt-1.5 leading-relaxed">
                 {inspectingEligibility.result.eligible
-                  ? 'Candidate satisfies all 4 verified criteria and is fully eligible for official credential issuance in Certificate Governance.'
-                  : `Ineligibility Reasons: ${inspectingEligibility.result.reasons.join('; ')}`}
+                  ? 'Registration is CONFIRMED and attended. An administrator can issue a certificate from the Certificates page.'
+                  : `Requirements pending: ${inspectingEligibility.result.reasons.join(' ')}`}
               </div>
             </div>
 

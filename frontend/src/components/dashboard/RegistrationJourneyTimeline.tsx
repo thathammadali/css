@@ -49,71 +49,59 @@ export const RegistrationJourneyTimeline: React.FC<RegistrationJourneyTimelinePr
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
 
-  // Evaluate real-time eligibility checks
-  const eligibility = eligibilityService.evaluateCertificateEligibility(registrant, { session });
-  const isPaid = registrant.isPaid || (registrant.amount && !registrant.amount.toLowerCase().includes('free'));
-  const isPaymentApproved = eligibility.checks.paymentApproved;
-  const isPaymentRejected = registrant.status === 'rejected' || registrant.lifecycleStatus === 'PAYMENT_REJECTED';
+  // Evaluate eligibility strictly from registration.attended + backendStatus === 'CONFIRMED'
+  const eligibility = eligibilityService.evaluateCertificateEligibility(registrant);
+  const isConfirmed = eligibility.checks.registrationConfirmed;
+  const isPaymentRejected = registrant.backendStatus === 'PAYMENT_REJECTED';
+  const isCancelled = registrant.backendStatus === 'CANCELLED';
   const isAttendanceDone = eligibility.checks.attendanceCompleted;
-  const isAssignmentDone = eligibility.checks.assignmentCompleted;
   const isCertificateReady = eligibility.eligible;
 
-  // Stages calculation
+  // 4-step journey (tasks do not affect certificate eligibility)
   const stages = [
     {
       id: 'registered',
-      title: 'Registration Form',
+      title: 'Registration',
       subtitle: `Submitted: ${registrant.submittedAt || 'Recorded'}`,
-      isDone: true,
+      isDone: !isCancelled,
       isInProgress: false,
-      isFailed: false,
+      isFailed: isCancelled,
       icon: ClipboardList,
     },
     {
       id: 'payment',
-      title: isPaid ? 'Fee Verification' : 'Admission Cleared',
-      subtitle: isPaid
-        ? isPaymentApproved
-          ? 'Slip Approved by Admin'
-          : isPaymentRejected
-          ? `Rejected: ${registrant.receiptRejectedReason || 'Slip error'}`
-          : 'Under Manual Review'
-        : 'Free Admission (Automatic Pass)',
-      isDone: isPaymentApproved,
-      isInProgress: isPaid && !isPaymentApproved && !isPaymentRejected,
-      isFailed: isPaymentRejected,
+      title: 'Confirmation',
+      subtitle: isConfirmed
+        ? 'Registration Confirmed'
+        : isPaymentRejected
+        ? `Payment Rejected: ${registrant.receiptRejectedReason || 'Please upload a new receipt'}`
+        : isCancelled
+        ? 'Registration Cancelled'
+        : 'Awaiting Payment Approval',
+      isDone: isConfirmed,
+      isInProgress: !isConfirmed && !isPaymentRejected && !isCancelled,
+      isFailed: isPaymentRejected || isCancelled,
       icon: CreditCard,
     },
     {
       id: 'attendance',
-      title: 'Session Attendance',
+      title: 'Attendance',
       subtitle: isAttendanceDone
-        ? 'Verified Attendance Logged (Threshold Met)'
-        : 'Attend Session Pod or Complete Check-in',
+        ? 'Attendance Marked by Admin'
+        : 'Pending Attendance Verification',
       isDone: isAttendanceDone,
-      isInProgress: isPaymentApproved && !isAttendanceDone,
+      isInProgress: isConfirmed && !isAttendanceDone,
       isFailed: false,
       icon: Radio,
     },
     {
-      id: 'assignment',
-      title: 'Practical Assignment',
-      subtitle: isAssignmentDone
-        ? 'Assignment Submitted On Time'
-        : 'Submit Practical Homework / Project',
-      isDone: isAssignmentDone,
-      isInProgress: isAttendanceDone && !isAssignmentDone,
-      isFailed: false,
-      icon: CheckSquare,
-    },
-    {
       id: 'certificate',
-      title: 'Verified Certificate',
+      title: 'Certificate',
       subtitle: isCertificateReady
-        ? 'All 4/4 Criteria Satisfied & Conferred'
-        : 'Issued Upon Completing All Milestones',
+        ? 'Eligible — Issued by Admin'
+        : 'Requires Confirmed Registration & Attendance',
       isDone: isCertificateReady,
-      isInProgress: isAssignmentDone && !isCertificateReady,
+      isInProgress: false,
       isFailed: false,
       icon: Award,
     },
@@ -133,7 +121,7 @@ export const RegistrationJourneyTimeline: React.FC<RegistrationJourneyTimelinePr
             </span>
           </div>
           <p className="text-xs text-[var(--text-sec-70)]">
-            Roll / ID: <span className="font-mono text-white/90">{registrant.rollNumber || 'GUEST'}</span> &bull; Stage {completedCount} of 5 Complete ({percentage}%)
+            Roll / ID: <span className="font-mono text-white/90">{registrant.rollNumber || 'GUEST'}</span> &bull; Stage {completedCount} of {stages.length} Complete ({percentage}%)
           </p>
         </div>
 
@@ -174,8 +162,8 @@ export const RegistrationJourneyTimeline: React.FC<RegistrationJourneyTimelinePr
         />
       </div>
 
-      {/* Visual 5-Step Stepper Line */}
-      <div className="grid grid-cols-5 gap-1 pt-1">
+      {/* Visual 4-Step Stepper Line */}
+      <div className="grid grid-cols-4 gap-1 pt-1">
         {stages.map((stage, idx) => {
           const Icon = stage.icon;
           return (
