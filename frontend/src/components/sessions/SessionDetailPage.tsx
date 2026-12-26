@@ -35,7 +35,16 @@ import { SessionCommentsSection } from './SessionCommentsSection';
 import { SessionTasksSection } from './SessionTasksSection';
 import { eventService } from '../../services/eventService';
 import { getSessionCapacity, getRegistrationClosedMessage } from '../../utils/capacityHelper';
-import { registrationApi } from '../../lib/api';
+import {
+  registrationApi,
+  resourcesApi,
+  assignmentsApi,
+  commentsApi,
+  authApi,
+  SessionResourceOut,
+  SessionAssignmentOut,
+  SessionPostOut,
+} from '../../lib/api';
 import { validateReceiptFile } from '../../utils/validators';
 import { PaymentDetailsCard } from '../registration/PaymentDetailsCard';
 import { formatDeadline } from '../../utils/formatDeadline';
@@ -230,91 +239,130 @@ export const SessionDetailPage: React.FC<SessionDetailPageProps> = ({
   const badge = getBadgeStyle();
   const isGuest = currentRole === 'guest';
   const isSuperAdminOrAdmin = currentRole === 'super_admin' || currentRole === 'admin';
+  const isSessionMember = isSuperAdminOrAdmin || isConfirmedMember;
 
-  const defaultResources: SessionResource[] = [
-    {
-      id: 'res-def-1',
-      name: `${session.title.toLowerCase().replace(/[^a-z0-9]/g, '_')}_agenda.pdf`,
-      size: '1.4 MB',
-      type: 'pdf',
-      category: 'pdf',
-      isPublic: true,
-    },
-    {
-      id: 'res-def-2',
-      name: 'lecture_slides_and_notes.pdf',
-      size: '3.8 MB',
-      type: 'pdf',
-      category: 'slides',
-      isPublic: false,
-    },
-  ];
+  // B8 live state (members only; never mock data)
+  const [resourcesList, setResourcesList] = useState<SessionResourceOut[]>([]);
+  const [resourcesLoading, setResourcesLoading] = useState(false);
+  const [resourcesError, setResourcesError] = useState<string | null>(null);
 
-  const [resourcesList, setResourcesList] = useState<SessionResource[]>(
-    session.resources && session.resources.length > 0
-      ? session.resources
-      : defaultResources
-  );
+  const [tasksList, setTasksList] = useState<SessionAssignmentOut[]>([]);
+  const [tasksLoading, setTasksLoading] = useState(false);
+  const [tasksError, setTasksError] = useState<string | null>(null);
 
-  const [tasksList, setTasksList] = useState<SessionTask[]>(
-    session.tasks && session.tasks.length > 0
-      ? session.tasks
-      : [
-          {
-            id: 'task-def-1',
-            sessionId: session.id,
-            title: 'Task 01: Setup & Environment Checklist',
-            description: 'Download lab files, configure workstation dependencies, and review preliminary slides.',
-            dueDate: session.date,
-            points: 50,
-          },
-        ]
-  );
+  const [postsList, setPostsList] = useState<SessionPostOut[]>([]);
+  const [postsLoading, setPostsLoading] = useState(false);
+  const [postsError, setPostsError] = useState<string | null>(null);
 
-  const [commentsList, setCommentsList] = useState<SessionComment[]>(
-    session.comments || []
-  );
+  const [currentUserId, setCurrentUserId] = useState<number | null>(() => {
+    const rawId = effectiveRegistrant?.backendUserId;
+    return rawId ? Number(rawId) : null;
+  });
+
+  useEffect(() => {
+    if (!isSessionMember || isGuest) return;
+    let active = true;
+    authApi
+      .me()
+      .then((u) => {
+        if (active && u?.id) setCurrentUserId(Number(u.id));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isSessionMember, isGuest]);
+
+  const loadResources = React.useCallback(async () => {
+    if (!isSessionMember) {
+      setResourcesList([]);
+      setResourcesError(null);
+      return;
+    }
+    setResourcesLoading(true);
+    setResourcesError(null);
+    try {
+      const list = await resourcesApi.listForSession(session.id);
+      setResourcesList(list);
+    } catch (err: any) {
+      if (err?.status === 404 || err?.status === 401) {
+        setResourcesList([]);
+        setResourcesError(null);
+      } else {
+        setResourcesError(err?.message || 'Failed to load resources.');
+      }
+    } finally {
+      setResourcesLoading(false);
+    }
+  }, [isSessionMember, session.id]);
+
+  const loadTasks = React.useCallback(async () => {
+    if (!isSessionMember) {
+      setTasksList([]);
+      setTasksError(null);
+      return;
+    }
+    setTasksLoading(true);
+    setTasksError(null);
+    try {
+      const list = await assignmentsApi.listForSession(session.id);
+      setTasksList(list);
+    } catch (err: any) {
+      if (err?.status === 404 || err?.status === 401) {
+        setTasksList([]);
+        setTasksError(null);
+      } else {
+        setTasksError(err?.message || 'Failed to load tasks.');
+      }
+    } finally {
+      setTasksLoading(false);
+    }
+  }, [isSessionMember, session.id]);
+
+  const loadPosts = React.useCallback(async () => {
+    if (!isSessionMember) {
+      setPostsList([]);
+      setPostsError(null);
+      return;
+    }
+    setPostsLoading(true);
+    setPostsError(null);
+    try {
+      const list = await commentsApi.listPosts(session.id);
+      setPostsList(list);
+    } catch (err: any) {
+      if (err?.status === 404 || err?.status === 401) {
+        setPostsList([]);
+        setPostsError(null);
+      } else {
+        setPostsError(err?.message || 'Failed to load discussion.');
+      }
+    } finally {
+      setPostsLoading(false);
+    }
+  }, [isSessionMember, session.id]);
+
+  useEffect(() => {
+    if (!isSessionMember) {
+      setResourcesList([]);
+      setTasksList([]);
+      setPostsList([]);
+      if (activeTab === 'resources' || activeTab === 'tasks' || activeTab === 'discussion') {
+        setActiveTab('details');
+      }
+      return;
+    }
+    loadResources();
+    loadTasks();
+    loadPosts();
+  }, [isSessionMember, session.id, loadResources, loadTasks, loadPosts]);
 
   const handleRegisterClick = () => {
     if (onOpenRegistration) {
       onOpenRegistration(session);
       return;
     }
-    setRegistered(true);
-    onNotify(`Successfully registered for "${session.title}"!`);
-  };
-
-  const handleAddResource = (newRes: SessionResource) => {
-    const updated = [newRes, ...resourcesList];
-    setResourcesList(updated);
-    if (onUpdateSession) {
-      onUpdateSession({
-        ...session,
-        resources: updated,
-      });
-    }
-  };
-
-  const handleAddTask = (newTask: SessionTask) => {
-    const updated = [newTask, ...tasksList];
-    setTasksList(updated);
-    if (onUpdateSession) {
-      onUpdateSession({
-        ...session,
-        tasks: updated,
-      });
-    }
-  };
-
-  const handleAddComment = (newComment: SessionComment) => {
-    const updated = [newComment, ...commentsList];
-    setCommentsList(updated);
-    if (onUpdateSession) {
-      onUpdateSession({
-        ...session,
-        comments: updated,
-      });
-    }
+    onNavigateToAuth();
   };
 
   return (
@@ -649,9 +697,13 @@ export const SessionDetailPage: React.FC<SessionDetailPageProps> = ({
         <div className="flex items-center gap-2 border-b border-white/[0.10] pb-2 overflow-x-auto">
           {[
             { id: 'details' as const, label: 'Overview' },
-            { id: 'resources' as const, label: `Resources (${resourcesList.length})` },
-            { id: 'tasks' as const, label: `Tasks (${tasksList.length})` },
-            { id: 'discussion' as const, label: `Discussion & Announcements (${commentsList.length})` },
+            ...(isSessionMember
+              ? [
+                  { id: 'resources' as const, label: `Resources (${resourcesList.length})` },
+                  { id: 'tasks' as const, label: `Tasks (${tasksList.length})` },
+                  { id: 'discussion' as const, label: `Discussion & Announcements (${postsList.length})` },
+                ]
+              : []),
             ...(isSuperAdminOrAdmin
               ? [
                   { id: 'attendance' as const, label: `Attendance & Eligibility (${sessionRegistrants.length})` },
@@ -869,43 +921,45 @@ export const SessionDetailPage: React.FC<SessionDetailPageProps> = ({
           </div>
         )}
 
-        {activeTab === 'resources' && (
+        {activeTab === 'resources' && isSessionMember && (
           <div className="glass-panel p-6 rounded-2xl">
-            {/* Notice for guests */}
-            {isGuest && (
-              <div className="p-3 mb-4 rounded-xl bg-blue-500/15 border border-blue-500/30 text-xs text-blue-200 flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 shrink-0 text-blue-300" />
-                <span>Guests can freely download public resources. Member-exclusive slides and datasets unlock after student login.</span>
-              </div>
-            )}
             <SessionResourcesSection
+              sessionId={session.id}
               resources={resourcesList}
               currentRole={currentRole}
-              onAddResource={handleAddResource}
+              isLoading={resourcesLoading}
+              error={resourcesError}
+              onRefresh={loadResources}
               onNotify={onNotify}
             />
           </div>
         )}
 
-        {activeTab === 'tasks' && (
+        {activeTab === 'tasks' && isSessionMember && (
           <div className="glass-panel p-6 rounded-2xl">
             <SessionTasksSection
+              sessionId={session.id}
               tasks={tasksList}
               currentRole={currentRole}
-              onAddTask={handleAddTask}
+              isLoading={tasksLoading}
+              error={tasksError}
+              onRefresh={loadTasks}
               onNotify={onNotify}
             />
           </div>
         )}
 
-        {activeTab === 'discussion' && (
+        {activeTab === 'discussion' && isSessionMember && (
           <div className="glass-panel p-6 rounded-2xl">
             <SessionCommentsSection
-              comments={commentsList}
+              sessionId={session.id}
+              posts={postsList}
               currentRole={currentRole}
-              onAddComment={handleAddComment}
+              currentUserId={currentUserId}
+              isLoading={postsLoading}
+              error={postsError}
+              onRefresh={loadPosts}
               onNotify={onNotify}
-              onNavigateToAuth={onNavigateToAuth}
             />
           </div>
         )}
