@@ -1,4 +1,10 @@
-import { PaymentDetails, SessionItem, SessionStatus } from '../../types';
+import {
+  BackendSessionStatus,
+  PaymentDetails,
+  RegistrationClosedReason,
+  SessionItem,
+  SessionStatus,
+} from '../../types';
 import { apiFetch, jsonRequest } from './client';
 import { CreateSessionInput, EventMeta } from './types';
 
@@ -38,7 +44,7 @@ function sessionPaymentDetails(raw: any): PaymentDetails | undefined {
   };
 }
 
-/** Backend session -> SessionItem. meeting_link is null unless admin or CONFIRMED registrant. */
+/** Backend session -> SessionItem. Uses B7 server-computed seat and status fields directly. */
 export function mapBackendSession(
   raw: any,
   defaultEventId?: string,
@@ -50,42 +56,42 @@ export function mapBackendSession(
   const tz: string = raw.timezone || 'Asia/Karachi';
   const registered = Number(raw.registered_count ?? 0);
   const sessionFee = Number(raw.fee_amount ?? 0);
-  const cap = raw.capacity ?? meta?.eventCapacity ?? null;
-  const numericCapacity = Number(cap);
-  const totalSeats = Number.isFinite(numericCapacity) && numericCapacity > 0 ? numericCapacity : undefined;
-  const seatsRemaining = totalSeats !== undefined ? Math.max(totalSeats - registered, 0) : undefined;
+
+  const hasCapacity = raw.capacity !== null && raw.capacity !== undefined && Number.isFinite(Number(raw.capacity));
+  const capacityNumber: number | null = hasCapacity ? Number(raw.capacity) : null;
+  const seatsRemaining: number | null =
+    raw.seats_remaining === null || raw.seats_remaining === undefined
+      ? null
+      : Number(raw.seats_remaining);
+  const isFull = Boolean(raw.is_full);
+  const registrationOpen =
+    raw.registration_open !== undefined ? Boolean(raw.registration_open) : !isFull;
+  const registrationClosedReason: RegistrationClosedReason | null =
+    raw.registration_closed_reason ?? null;
+  const backendStatus: BackendSessionStatus =
+    raw.status === 'live' || raw.status === 'concluded' ? raw.status : 'upcoming';
+
   const rawLinks = Array.isArray(raw.meeting_links)
     ? raw.meeting_links.filter((link: any) => link && typeof link.url === 'string')
     : [];
   const meetingLink =
     raw.meeting_link ?? rawLinks.find((link: any) => link.public !== false)?.url ?? rawLinks[0]?.url ?? null;
 
-  const now = Date.now();
-  const startMs = startsAt ? new Date(startsAt).getTime() : NaN;
-  const endMs = endsAt ? new Date(endsAt).getTime() : NaN;
-  const deadlineMs = meta?.registrationDeadline ? new Date(meta.registrationDeadline).getTime() : NaN;
+  const status: SessionStatus = !registrationOpen
+    ? 'closed'
+    : seatsRemaining !== null && seatsRemaining <= 3
+    ? 'closing_soon'
+    : 'open';
 
-  let status: SessionStatus = 'open';
-  if (!isNaN(endMs) && now > endMs) status = 'closed';
-  else if (!isNaN(deadlineMs) && now > deadlineMs) status = 'closed';
-  else if (seatsRemaining === 0) status = 'closed';
-  else if (
-    (seatsRemaining !== undefined && seatsRemaining <= 3) ||
-    (!isNaN(deadlineMs) && deadlineMs - now < 24 * 3600 * 1000)
-  ) {
-    status = 'closing_soon';
-  }
-
-  let deliveryStatus: 'UPCOMING' | 'LIVE' | 'COMPLETED' = 'UPCOMING';
-  if (!isNaN(endMs) && now > endMs) deliveryStatus = 'COMPLETED';
-  else if (!isNaN(startMs) && now >= startMs) deliveryStatus = 'LIVE';
+  const deliveryStatus: 'UPCOMING' | 'LIVE' | 'COMPLETED' =
+    backendStatus === 'live' ? 'LIVE' : backendStatus === 'concluded' ? 'COMPLETED' : 'UPCOMING';
 
   return {
     id: String(raw.id),
     eventId: String(raw.event_id ?? defaultEventId ?? ''),
     parentEventTitle: defaultEventTitle,
     title: raw.title || 'Untitled Session',
-    society: meta?.organizer || 'Campus Society',
+    society: meta?.organizer || 'Computer Science Society',
     date: startsAt ? fmtDate(startsAt, tz) : '',
     time: startsAt && endsAt ? `${fmtTime(startsAt, tz)} - ${fmtTime(endsAt, tz)}` : '',
     startTime: startsAt,
@@ -96,11 +102,17 @@ export function mapBackendSession(
     meeting_links: rawLinks,
     speaker: raw.speaker ?? null,
     registered_count: registered,
+    capacityNumber,
+    seats_remaining: seatsRemaining,
+    is_full: isFull,
+    registration_open: registrationOpen,
+    registration_closed_reason: registrationClosedReason,
+    backendStatus,
     status,
     capacity:
-      totalSeats !== undefined ? `${registered} / ${totalSeats} slots filled` : `${registered} registered`,
-    totalSeats,
-    seatsRemaining,
+      capacityNumber !== null ? `${registered} / ${capacityNumber} seats` : `${registered} registered`,
+    totalSeats: capacityNumber ?? undefined,
+    seatsRemaining: seatsRemaining ?? undefined,
     timezone: tz,
     isOnline: Boolean(meetingLink) || rawLinks.length > 0,
     category: meta?.category,

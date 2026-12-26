@@ -34,7 +34,7 @@ import { SessionResourcesSection } from './SessionResourcesSection';
 import { SessionCommentsSection } from './SessionCommentsSection';
 import { SessionTasksSection } from './SessionTasksSection';
 import { eventService } from '../../services/eventService';
-import { getSessionCapacity } from '../../utils/capacityHelper';
+import { getSessionCapacity, getRegistrationClosedMessage } from '../../utils/capacityHelper';
 import { registrationApi } from '../../lib/api';
 import { validateReceiptFile } from '../../utils/validators';
 import { PaymentDetailsCard } from '../registration/PaymentDetailsCard';
@@ -113,24 +113,36 @@ export const SessionDetailPage: React.FC<SessionDetailPageProps> = ({
 
   const feeStatus = getFeeStatus(effectiveRegistrant, !!session.isPaid);
   const capacityInfo = getSessionCapacity(session);
-  const isSessionClosed = session.status === 'closed';
   const isPaidSession = !!session.isPaid;
-  const isWaitlisted =
-    registered &&
-    (effectiveRegistrant?.lifecycleStatus === 'WAITLISTED' || effectiveRegistrant?.isWaitlisted);
-  const isPaymentPending =
-    !isWaitlisted && effectiveRegistrant?.backendStatus === 'PAYMENT_PENDING';
-  const isPaymentRejected =
-    !isWaitlisted && effectiveRegistrant?.backendStatus === 'PAYMENT_REJECTED';
   const isCancelled = effectiveRegistrant?.backendStatus === 'CANCELLED';
+  const isActiveRegistration = registered && !isCancelled;
+  const isPaymentPending =
+    isActiveRegistration && effectiveRegistrant?.backendStatus === 'PAYMENT_PENDING';
+  const isPaymentRejected =
+    isActiveRegistration && effectiveRegistrant?.backendStatus === 'PAYMENT_REJECTED';
+  const isConfirmedMember =
+    isActiveRegistration && effectiveRegistrant?.backendStatus === 'CONFIRMED';
+  const isSessionEnded = session.backendStatus === 'concluded';
+  const canCancelRegistration =
+    isActiveRegistration && !effectiveRegistrant?.attended && !isSessionEnded;
   const isRegistrationPending =
-    !isWaitlisted &&
-    registered &&
+    isActiveRegistration &&
     (effectiveRegistrant?.lifecycleStatus === 'FORM_IN_PROGRESS' ||
       effectiveRegistrant?.lifecycleStatus === 'SUBMITTED');
   const sessionRegistrants = registrants.filter(
     (r) => r.sessionId === session.id
   );
+
+  const handleCancelRegistration = async () => {
+    if (!effectiveRegistrant) return;
+    try {
+      await registrationApi.cancel(effectiveRegistrant.id);
+      await onReloadRegistrants?.();
+      onNotify('Registration cancelled.');
+    } catch (error: any) {
+      onNotify(error?.message || 'Could not cancel registration.');
+    }
+  };
 
   const handleAttendance = async (registration: RegistrantItem, attended: boolean) => {
     try {
@@ -179,44 +191,43 @@ export const SessionDetailPage: React.FC<SessionDetailPageProps> = ({
     }
   };
 
-  const getBadgeStyle = (status: SessionStatus) => {
-    if (session.deliveryStatus === 'LIVE') {
+  const getBadgeStyle = () => {
+    if (session.backendStatus === 'live') {
       return {
-        label: 'LIVE NOW in Virtual Meeting',
+        label: 'Live',
         classes: 'bg-rose-500/25 text-rose-300 border border-rose-500/40 shadow-lg shadow-rose-950/40',
         dot: 'bg-rose-500 animate-ping',
       };
     }
-    if (session.deliveryStatus === 'COMPLETED' || status === 'closed') {
+    if (session.backendStatus === 'concluded') {
       return {
-        label: 'Session Concluded (Archived)',
+        label: 'Concluded',
         classes: 'bg-white/10 text-white/70 border border-white/20 opacity-80',
-        dot: 'bg-emerald-400',
+        dot: 'bg-white/50',
       };
     }
-    switch (status) {
-      case 'open':
-        return {
-          label: 'Open for Registration',
-          classes: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30',
-          dot: 'bg-emerald-400',
-        };
-      case 'closing_soon':
-        return {
-          label: 'Closing Soon',
-          classes: 'bg-amber-500/20 text-amber-300 border border-amber-500/30',
-          dot: 'bg-amber-400 animate-pulse',
-        };
-      default:
-        return {
-          label: 'Session Concluded',
-          classes: 'bg-white/10 text-white/70 border border-white/20 opacity-75',
-          dot: 'bg-white/50',
-        };
+    if (capacityInfo.isCapacityFull) {
+      return {
+        label: 'Full',
+        classes: 'bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold',
+        dot: 'bg-amber-400',
+      };
     }
+    if (!capacityInfo.registrationOpen) {
+      return {
+        label: 'Registration Closed',
+        classes: 'bg-white/10 text-white/70 border border-white/20 opacity-80',
+        dot: 'bg-white/50',
+      };
+    }
+    return {
+      label: 'Upcoming',
+      classes: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30',
+      dot: 'bg-emerald-400',
+    };
   };
 
-  const badge = getBadgeStyle(session.status);
+  const badge = getBadgeStyle();
   const isGuest = currentRole === 'guest';
   const isSuperAdminOrAdmin = currentRole === 'super_admin' || currentRole === 'admin';
 
@@ -432,7 +443,7 @@ export const SessionDetailPage: React.FC<SessionDetailPageProps> = ({
               }`}
             >
               {capacityInfo.isCapacityFull
-                ? `Capacity Full · ${capacityInfo.capacityLabel}`
+                ? `Full · ${capacityInfo.capacityLabel}`
                 : capacityInfo.capacityLabel}
             </span>
           </div>
@@ -503,15 +514,19 @@ export const SessionDetailPage: React.FC<SessionDetailPageProps> = ({
             </span>
             <p className="text-sm text-white font-medium">
               {isSuperAdminOrAdmin
-                ? session.deliveryStatus === 'LIVE'
-                  ? '🎙️ Meeting is currently LIVE!'
+                ? session.backendStatus === 'live'
+                  ? 'Meeting is currently live.'
                   : 'Authorized session management access granted.'
-                : isWaitlisted
-                ? `⏳ You are on the Waitlist (Queue #${effectiveRegistrant?.waitlistPosition || 1})`
-                : registered
-                ? '✓ You are enrolled for this session'
-                : capacityInfo.isCapacityFull
-                ? `⚠️ Regular seats are full (${capacityInfo.capacityLabel}). Priority Waitlist is open.`
+                : isActiveRegistration
+                ? isConfirmedMember
+                  ? 'You are enrolled and confirmed for this session.'
+                  : isPaymentRejected
+                  ? 'Your payment slip was rejected. Please upload a new receipt.'
+                  : 'Your registration is pending payment verification.'
+                : !capacityInfo.registrationOpen
+                ? getRegistrationClosedMessage(capacityInfo.closedReason)
+                : isCancelled
+                ? 'Your previous registration was cancelled. You can register again.'
                 : session.isPaid
                 ? `Registration Open • Fee: Rs. ${session.amount}`
                 : 'Registration Open • Free Admission'}
@@ -519,46 +534,25 @@ export const SessionDetailPage: React.FC<SessionDetailPageProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-end">
-            {!registered ? (
-              <button
-                type="button"
-                onClick={handleRegisterClick}
-                className={`w-full sm:w-auto px-6 py-2.5 rounded-xl font-inter font-medium text-sm transition-all cursor-pointer shadow-lg active:scale-95 flex items-center justify-center gap-2 ${
-                  capacityInfo.isCapacityFull
-                    ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 text-white shadow-amber-950/40'
-                    : 'bg-[var(--primary-accent)] hover:brightness-110 text-white shadow-[var(--primary-accent)]/20'
-                }`}
-              >
-                {capacityInfo.isCapacityFull ? (
-                  <>
-                    <Clock className="w-4 h-4" />
-                    <span>Join Priority Waitlist</span>
-                  </>
-                ) : (
-                  <>
-                    <ClipboardList className="w-4 h-4" />
-                    <span>Register for Session</span>
-                  </>
-                )}
-              </button>
-            ) : isWaitlisted ? (
-              <div className="flex flex-col sm:items-end gap-1">
-                <span className="px-3.5 py-2 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-semibold flex items-center justify-center gap-1.5">
-                  <Clock className="w-4 h-4 text-amber-400" />
-                  <span>Waitlisted · Queue Position #{effectiveRegistrant?.waitlistPosition || 1}</span>
+            {!isActiveRegistration ? (
+              capacityInfo.registrationOpen ? (
+                <button
+                  type="button"
+                  onClick={handleRegisterClick}
+                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl font-inter font-medium text-sm transition-all cursor-pointer shadow-lg active:scale-95 flex items-center justify-center gap-2 bg-[var(--primary-accent)] hover:brightness-110 text-white shadow-[var(--primary-accent)]/20"
+                >
+                  <ClipboardList className="w-4 h-4" />
+                  <span>{isCancelled ? 'Register Again' : 'Register for Session'}</span>
+                </button>
+              ) : (
+                <span className="px-3.5 py-2 rounded-xl bg-white/10 text-white/75 border border-white/20 text-xs font-semibold">
+                  {getRegistrationClosedMessage(capacityInfo.closedReason)}
                 </span>
-                <span className="text-[11px] text-[var(--text-sec-70)]">
-                  You will be auto-notified if an enrolled seat becomes available
-                </span>
-              </div>
-            ) : isCancelled ? (
-              <span className="px-3.5 py-2 rounded-xl bg-white/10 text-white/60 border border-white/20 text-xs font-semibold">
-                Registration Cancelled
-              </span>
-            ) : isSessionClosed || session.deliveryStatus === 'COMPLETED' ? (
+              )
+            ) : isSessionEnded && !isPaymentPending && !isPaymentRejected ? (
               <div className="flex items-center gap-2">
                 <span className="px-3.5 py-2 rounded-xl bg-white/10 text-white/70 border border-white/20 text-xs font-semibold flex items-center justify-center gap-1.5">
-                  <span>🏁 Session Concluded (Recording Available Below)</span>
+                  <span>Session Concluded</span>
                 </span>
               </div>
             ) : isRegistrationPending ? (
@@ -635,6 +629,15 @@ export const SessionDetailPage: React.FC<SessionDetailPageProps> = ({
                   <CheckCircle2 className="w-4 h-4" />
                   <span>Enrolled & Confirmed</span>
                 </span>
+                {canCancelRegistration && (
+                  <button
+                    type="button"
+                    onClick={handleCancelRegistration}
+                    className="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-medium cursor-pointer transition-colors"
+                  >
+                    Cancel Registration
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -737,7 +740,7 @@ export const SessionDetailPage: React.FC<SessionDetailPageProps> = ({
             {/* Post-Session Recording & Executive Highlights (Strict truthful state governance) */}
             {(() => {
               const recStatus = session.recordingStatus || (session.recordingUrl ? 'available' : 'none');
-              const isSessionFinished = session.deliveryStatus === 'COMPLETED' || session.status === 'closed';
+              const isSessionFinished = session.backendStatus === 'concluded';
 
               if (recStatus === 'available' && session.recordingUrl) {
                 return (

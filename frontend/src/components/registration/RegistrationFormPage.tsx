@@ -23,7 +23,7 @@ import {
   RegistrantItem,
   RegistrationFormConfig,
 } from '../../types';
-import { getSessionCapacity } from '../../utils/capacityHelper';
+import { getSessionCapacity, getRegistrationClosedMessage } from '../../utils/capacityHelper';
 import { storageService } from '../../services/storageService';
 import { registrationApi, apiFetch, authApi } from '../../lib/api';
 import { PaymentDetailsCard } from './PaymentDetailsCard';
@@ -63,7 +63,6 @@ export const RegistrationFormPage: React.FC<RegistrationFormPageProps> = ({
 }) => {
   const isGuest = currentRole === 'guest';
   const capacityInfo = getSessionCapacity(session);
-  const isWaitlistMode = capacityInfo.isCapacityFull;
   const [step, setStep] = useState<'form' | 'review' | 'confirmed'>('form');
 
   // Guest Specific Mandatory & Optional Fields
@@ -355,8 +354,12 @@ export const RegistrationFormPage: React.FC<RegistrationFormPageProps> = ({
       setStep('confirmed');
     } catch (err: any) {
       console.error('Registration submission error:', err);
-      setSubmitError(err?.message || 'Failed to submit registration. Please try again.');
-      onNotify('Submission failed: ' + (err?.message || 'Please retry.'));
+      const message = err?.message || 'Failed to submit registration. Please try again.';
+      setSubmitError(message);
+      onNotify(message);
+      if (err?.status === 409) {
+        onBack();
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -413,19 +416,15 @@ export const RegistrationFormPage: React.FC<RegistrationFormPageProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          {isWaitlistMode ? (
+          {!capacityInfo.registrationOpen && (
             <span className="text-xs font-semibold text-amber-300 bg-amber-500/20 border border-amber-500/40 px-3 py-1 rounded-full flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5" />
-              <span>Waitlist Mode (Queue #{capacityInfo.waitlistCount + 1})</span>
+              <span>{getRegistrationClosedMessage(capacityInfo.closedReason)}</span>
             </span>
-          ) : isGuest ? (
-            <span className="text-[11px] font-mono text-cyan-300 bg-cyan-950/60 border border-cyan-500/40 px-2.5 py-0.5 rounded-full">
-              Guest Registration (No Login Required)
-            </span>
-          ) : null}
+          )}
           {session?.isPaid ? (
             <span className="text-xs font-medium text-amber-300 bg-amber-500/20 border border-amber-500/30 px-3 py-1 rounded-full">
-              Fee: Rs. {session.amount} {isWaitlistMode ? '(Pay on confirmation)' : ''}
+              Fee: Rs. {session.amount}
             </span>
           ) : (
             <span className="text-xs font-medium text-emerald-300 bg-emerald-500/20 border border-emerald-500/30 px-3 py-1 rounded-full">
@@ -438,25 +437,19 @@ export const RegistrationFormPage: React.FC<RegistrationFormPageProps> = ({
       {/* Multi-Step Wizard Content */}
       {step === 'confirmed' ? (
         <div className="max-w-xl mx-auto glass-panel p-8 rounded-2xl text-center space-y-5 animate-fadeIn">
-          <div className={`w-16 h-16 rounded-full border mx-auto flex items-center justify-center ${
-            isWaitlistMode
-              ? 'bg-amber-500/20 border-amber-500/30 text-amber-400'
-              : 'bg-emerald-500/20 border-emerald-500/30 text-emerald-400'
-          }`}>
-            {isWaitlistMode ? <Clock className="w-8 h-8" /> : <CheckCircle2 className="w-8 h-8" />}
+          <div className="w-16 h-16 rounded-full border mx-auto flex items-center justify-center bg-emerald-500/20 border-emerald-500/30 text-emerald-400">
+            <CheckCircle2 className="w-8 h-8" />
           </div>
           <div className="space-y-1.5">
             <h3 className="text-2xl font-poppins font-semibold text-white">
-              {isWaitlistMode ? 'Waitlist Registration Recorded!' : 'Registration Submitted!'}
+              Registration Submitted!
             </h3>
             <p className="text-xs text-[var(--text-sec-80)] leading-relaxed max-w-md mx-auto">
-              {isWaitlistMode
-                ? `You have been placed on the Priority Waitlist for "${session?.title}" at Queue Position #${capacityInfo.waitlistCount + 1}. If an enrolled attendee withdraws or their payment fails verification, you will receive an instant notification to confirm your seat.`
-                : `Your registration for "${session?.title}" has been recorded under Schema V${formConfig.version || 1}.${
-                    registeredItem?.backendStatus === 'PAYMENT_PENDING'
-                      ? ' Registered. Upload your payment receipt. Your seat is confirmed only after an admin approves it.'
-                      : ' You are registered. Your seat is confirmed.'
-                  }`}
+              {`Your registration for "${session?.title}" has been recorded.${
+                registeredItem?.backendStatus === 'PAYMENT_PENDING'
+                  ? ' Registered. Upload your payment receipt. Your seat is confirmed only after an admin approves it.'
+                  : ' You are registered. Your seat is confirmed.'
+              }`}
             </p>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.12] text-[11px] font-mono text-white/60">
               <span>Backend registration status: {registeredItem?.backendStatus || 'UNKNOWN'}</span>
@@ -571,11 +564,7 @@ export const RegistrationFormPage: React.FC<RegistrationFormPageProps> = ({
               type="button"
               disabled={isSubmitting}
               onClick={handleFinalSubmit}
-              className={`px-6 py-2.5 rounded-xl font-semibold text-xs text-white shadow-lg cursor-pointer flex items-center gap-2 disabled:opacity-60 ${
-                isWaitlistMode
-                  ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 shadow-amber-950/40'
-                  : 'bg-[var(--primary-accent)] hover:brightness-110'
-              }`}
+              className="px-6 py-2.5 rounded-xl font-semibold text-xs text-white shadow-lg cursor-pointer flex items-center gap-2 disabled:opacity-60 bg-[var(--primary-accent)] hover:brightness-110"
             >
               {isSubmitting ? (
                 <>
@@ -585,7 +574,7 @@ export const RegistrationFormPage: React.FC<RegistrationFormPageProps> = ({
               ) : (
                 <>
                   <Send className="w-3.5 h-3.5" />
-                  <span>{isWaitlistMode ? 'Confirm & Join Priority Waitlist' : 'Confirm & Submit Registration'}</span>
+                  <span>Confirm & Submit Registration</span>
                 </>
               )}
             </button>
@@ -614,17 +603,14 @@ export const RegistrationFormPage: React.FC<RegistrationFormPageProps> = ({
               </div>
             </div>
 
-            {/* Waitlist Notice Banner */}
-            {isWaitlistMode && (
+            {/* Registration Closed Notice Banner */}
+            {!capacityInfo.registrationOpen && (
               <div className="p-4 rounded-xl bg-amber-950/40 border border-amber-500/40 flex items-start gap-3">
                 <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
                 <div className="text-xs space-y-1">
                   <span className="font-semibold text-amber-200 block text-sm">
-                    ⚠️ Regular Seats Filled — Priority Waitlist Open
+                    {getRegistrationClosedMessage(capacityInfo.closedReason)}
                   </span>
-                  <p className="text-amber-100/80 leading-relaxed">
-                    All regular seats for <strong>"{session?.title}"</strong> are currently occupied ({capacityInfo.capacityLabel}). Submitting this registration places you on the <strong>Priority Waitlist (Queue #{capacityInfo.waitlistCount + 1})</strong>. If an enrolled attendee withdraws or their payment is rejected, your seat will be automatically confirmed.
-                  </p>
                 </div>
               </div>
             )}

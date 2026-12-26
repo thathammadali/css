@@ -250,9 +250,9 @@ export const SessionsListPage: React.FC<SessionsListPageProps> = ({
                   <div className="flex items-center gap-1.5 text-[var(--text-sec-80)] truncate min-w-0">
                     <Users className="w-3.5 h-3.5 text-[var(--primary-accent)] shrink-0" />
                     <span className="truncate">
-                      {session.registered_count !== undefined
-                        ? `${session.registered_count} registered${session.totalSeats ? ` · ${session.totalSeats} seats` : ''}`
-                        : session.capacity || 'Open attendance'}
+                      {session.capacityNumber !== null && session.capacityNumber !== undefined
+                        ? `${session.registered_count ?? 0} / ${session.capacityNumber} seats`
+                        : `${session.registered_count ?? 0} registered`}
                     </span>
                   </div>
 

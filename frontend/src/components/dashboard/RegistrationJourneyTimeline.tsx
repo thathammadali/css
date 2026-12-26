@@ -131,11 +131,6 @@ export const RegistrationJourneyTimeline: React.FC<RegistrationJourneyTimelinePr
             <span className="font-poppins font-semibold text-white text-sm sm:text-base">
               {registrant.sessionTitle}
             </span>
-            {registrant.isWaitlisted && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                Waitlist #{registrant.waitlistPosition || 1}
-              </span>
-            )}
           </div>
           <p className="text-xs text-[var(--text-sec-70)]">
             Roll / ID: <span className="font-mono text-white/90">{registrant.rollNumber || 'GUEST'}</span> &bull; Stage {completedCount} of 5 Complete ({percentage}%)

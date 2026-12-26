@@ -40,7 +40,6 @@ export function mapBackendRegistration(raw: any): RegistrantItem {
     lifecycleStatus,
     submittedAt: raw.created_at || new Date().toISOString(),
     avatarInitials: name.slice(0, 2).toUpperCase(),
-    isWaitlisted: false,
     attendanceCompleted: Boolean(raw.attended),
     attended: Boolean(raw.attended),
     backendUserId: raw.user_id == null ? undefined : String(raw.user_id),

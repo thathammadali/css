@@ -1,6 +1,6 @@
 import React from 'react';
 import { Calendar, MapPin, Users, ArrowUpRight, User, Video, ExternalLink } from 'lucide-react';
-import { SessionItem, SessionStatus } from '../types';
+import { SessionItem } from '../types';
 import { getSessionCapacity } from '../utils/capacityHelper';
 import MeetingLinks from './MeetingLinks';
 
@@ -12,51 +12,43 @@ interface SessionCardProps {
 export const SessionCard: React.FC<SessionCardProps> = ({ session, onClick }) => {
   const capacityInfo = getSessionCapacity(session);
 
-  const getBadgeStyle = (status: SessionStatus) => {
-    if (session.deliveryStatus === 'LIVE') {
+  const getBadgeStyle = () => {
+    if (session.backendStatus === 'live') {
       return {
-        label: 'LIVE NOW',
+        label: 'Live',
         classes: 'bg-rose-500/25 text-rose-300 border border-rose-500/40 animate-pulse font-bold',
         dot: 'bg-rose-500 animate-ping',
       };
     }
-    if (session.deliveryStatus === 'COMPLETED') {
+    if (session.backendStatus === 'concluded') {
       return {
-        label: 'Completed',
+        label: 'Concluded',
         classes: 'bg-white/10 text-white/70 border border-white/20 opacity-75',
-        dot: 'bg-emerald-400',
+        dot: 'bg-white/50',
       };
     }
     if (capacityInfo.isCapacityFull) {
       return {
-        label: 'Full (Waitlist)',
+        label: 'Full',
         classes: 'bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold',
         dot: 'bg-amber-400',
       };
     }
-    switch (status) {
-      case 'open':
-        return {
-          label: 'Open',
-          classes: 'bg-[var(--accent-15)] text-[var(--primary-accent)] border border-[var(--accent-30)]',
-          dot: 'bg-[var(--primary-accent)]',
-        };
-      case 'closing_soon':
-        return {
-          label: 'Closing soon',
-          classes: 'bg-[var(--accent-15)] text-[var(--primary-accent)] border border-[var(--accent-30)]',
-          dot: 'bg-[var(--primary-accent)] animate-pulse',
-        };
-      default:
-        return {
-          label: 'Closed',
-          classes: 'bg-[var(--accent-15)] text-[var(--primary-accent)] border border-[var(--accent-30)] opacity-75',
-          dot: 'bg-[var(--primary-accent)] opacity-60',
-        };
+    if (!capacityInfo.registrationOpen) {
+      return {
+        label: 'Closed',
+        classes: 'bg-white/10 text-white/70 border border-white/20 opacity-80',
+        dot: 'bg-white/50',
+      };
     }
+    return {
+      label: 'Upcoming',
+      classes: 'bg-[var(--accent-15)] text-[var(--primary-accent)] border border-[var(--accent-30)]',
+      dot: 'bg-[var(--primary-accent)]',
+    };
   };
 
-  const badge = getBadgeStyle(session.status);
+  const badge = getBadgeStyle();
 
   return (
     <div
@@ -121,10 +113,8 @@ export const SessionCard: React.FC<SessionCardProps> = ({ session, onClick }) =>
         <div className="flex items-center gap-1.5 text-[var(--text-secondary)] truncate min-w-0">
           <Users className={`w-3.5 h-3.5 shrink-0 ${capacityInfo.isCapacityFull ? 'text-amber-600 dark:text-amber-400' : 'text-[var(--primary-accent)]'}`} />
           <span className={`truncate ${capacityInfo.isCapacityFull ? 'text-amber-700 dark:text-amber-300 font-medium' : ''}`}>
-            {session.registered_count !== undefined
-              ? `${session.registered_count} registered${session.totalSeats ? ` · ${session.totalSeats} seats` : ''}`
-              : capacityInfo.isCapacityFull
-              ? `Full (${capacityInfo.capacityLabel})`
+            {capacityInfo.isCapacityFull
+              ? `Full · ${capacityInfo.capacityLabel}`
               : capacityInfo.capacityLabel}
           </span>
         </div>

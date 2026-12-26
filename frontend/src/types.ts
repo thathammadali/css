@@ -53,7 +53,6 @@ export type RegistrationLifecycleStatus =
   | 'PAYMENT_APPROVED'
   | 'PAYMENT_REJECTED'
   | 'CONFIRMED'
-  | 'WAITLISTED'
   | 'CANCELLED'
   | 'ATTENDED'
   | 'ELIGIBLE_FOR_CERTIFICATE'
@@ -172,6 +171,15 @@ export interface AttendanceRecord {
 export type SessionRecordingStatus = 'idle' | 'recording' | 'processing' | 'available' | 'failed' | 'none';
 export type AttendanceVerificationStatus = 'in_session' | 'pending_verification' | 'verified' | 'below_duration';
 
+export type RegistrationClosedReason =
+  | 'event_not_published'
+  | 'event_finished'
+  | 'session_ended'
+  | 'deadline_passed'
+  | 'full';
+
+export type BackendSessionStatus = 'upcoming' | 'live' | 'concluded';
+
 export interface SessionItem {
   id: string;
   eventId: string;
@@ -189,6 +197,12 @@ export interface SessionItem {
   meeting_links?: MeetingLink[];
   speaker?: string | null;
   registered_count?: number;
+  capacityNumber?: number | null;
+  seats_remaining?: number | null;
+  is_full?: boolean;
+  registration_open?: boolean;
+  registration_closed_reason?: RegistrationClosedReason | null;
+  backendStatus?: BackendSessionStatus;
   isOnline?: boolean;
   meetingDetails?: string;
   status: SessionStatus;
@@ -281,8 +295,6 @@ export interface RegistrantItem {
   submittedAt: string;
   avatarInitials: string;
   customResponses?: Record<string, string>;
-  isWaitlisted?: boolean;
-  waitlistPosition?: number;
   attendanceCompleted?: boolean;
   attended?: boolean;
   assignmentCompleted?: boolean;
