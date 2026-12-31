@@ -23,8 +23,9 @@ const BrandLogos: React.FC<{ sizeClass?: string }> = ({ sizeClass = 'h-10 w-auto
       <Image
         src="/brand/cs-society-logo.png"
         alt="Computer Science Society logo"
-        width={40}
-        height={40}
+        width={120}
+        height={120}
+        unoptimized
         className={`${sizeClass} object-contain`}
       />
     </div>
@@ -32,8 +33,9 @@ const BrandLogos: React.FC<{ sizeClass?: string }> = ({ sizeClass = 'h-10 w-auto
       <Image
         src="/brand/umt-logo.png"
         alt="UMT logo"
-        width={40}
-        height={40}
+        width={120}
+        height={120}
+        unoptimized
         className={`${sizeClass} object-contain`}
       />
     </div>
