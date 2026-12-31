@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { SemsLogo } from './SemsLogo';
 
-const BrandLogos: React.FC<{ sizeClass?: string }> = ({ sizeClass = 'h-10 w-auto' }) => (
+const BrandLogos: React.FC<{ sizeClass?: string }> = ({ sizeClass = 'h-14 w-auto' }) => (
   <div className="flex items-center gap-2.5 shrink-0">
     <Image
       src="/brand/cs-society-logo.png"
@@ -64,7 +64,7 @@ export const AboutAppPage: React.FC<AboutAppPageProps> = ({
       <header className="w-full flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-white/[0.12] mb-8">
         <div className="flex items-center gap-3 min-w-0">
           <SemsLogo />
-          <BrandLogos sizeClass="h-10 w-auto" />
+          <BrandLogos sizeClass="h-14 w-auto" />
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
@@ -515,7 +515,7 @@ export const AboutAppPage: React.FC<AboutAppPageProps> = ({
       {/* Footer */}
       <footer className="mt-16 pt-6 border-t border-white/[0.12] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-inter text-[var(--text-secondary)]">
         <div className="flex items-center gap-3">
-          <BrandLogos sizeClass="h-8 w-auto" />
+          <BrandLogos sizeClass="h-11 w-auto" />
           <p>© Session Management System. All rights reserved.</p>
         </div>
 
