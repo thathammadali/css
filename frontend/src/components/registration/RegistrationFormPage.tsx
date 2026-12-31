@@ -137,7 +137,7 @@ export const RegistrationFormPage: React.FC<RegistrationFormPageProps> = ({
           ...prev,
           'f-name': me.full_name || prev['f-name'] || '',
           'f-email': me.primary_email || prev['f-email'] || '',
-          'f-roll': me.roll_number || '',
+          'f-roll': me.roll_number || prev['f-roll'] || '',
         }));
         setAccountRoll(me.roll_number || '');
       })
@@ -148,7 +148,6 @@ export const RegistrationFormPage: React.FC<RegistrationFormPageProps> = ({
       active = false;
     };
   }, []);
-  const rollMissing = isStudent && !accountRoll;
 
   // Receipt file upload state for paid sessions (max 5 MB)
   const [receiptFile, setReceiptFile] = useState<{
@@ -276,6 +275,11 @@ export const RegistrationFormPage: React.FC<RegistrationFormPageProps> = ({
           newErrors[field.id] = 'Secondary email must differ from primary email.';
           return;
         }
+      }
+
+      if (field.id === 'f-roll' && val && !isValidRollNumber(val)) {
+        newErrors[field.id] = 'Roll number must be 3 to 15 digits, for example 24004376045.';
+        return;
       }
 
       if (val && field.validation) {
@@ -780,12 +784,12 @@ export const RegistrationFormPage: React.FC<RegistrationFormPageProps> = ({
               </span>
 
               {isStudent && accountRoll === '' && (
-                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200">
-                  Add your roll number in your{' '}
-                  <a href="/profile" className="underline font-medium text-amber-100">
+                <div className="p-3 rounded-xl bg-white/[0.04] border border-white/[0.12] text-xs text-[var(--text-secondary)]">
+                  Enter your roll number below — it will also be saved to your{' '}
+                  <a href="/profile" className="underline font-medium text-[var(--primary-accent)]">
                     profile
-                  </a>{' '}
-                  before registering.
+                  </a>
+                  .
                 </div>
               )}
 
@@ -793,8 +797,7 @@ export const RegistrationFormPage: React.FC<RegistrationFormPageProps> = ({
                 // If guest already filled top fields, skip redundant duplicates
                 if (
                   field.type === 'file' ||
-                  (isGuest && (field.id === 'f-name' || field.id === 'f-email' || field.id === 'f-phone')) ||
-                  (field.id === 'f-roll' && rollMissing)
+                  (isGuest && (field.id === 'f-name' || field.id === 'f-email' || field.id === 'f-phone'))
                 ) {
                   return null;
                 }
@@ -840,7 +843,7 @@ export const RegistrationFormPage: React.FC<RegistrationFormPageProps> = ({
                           }
                         }}
                         inputMode={field.id === 'f-phone' ? 'tel' : field.id === 'f-roll' ? 'numeric' : undefined}
-                        readOnly={(!isGuest && (field.id === 'f-name' || field.id === 'f-email')) || (isStudent && field.id === 'f-roll')}
+                        readOnly={(!isGuest && (field.id === 'f-name' || field.id === 'f-email')) || (isStudent && field.id === 'f-roll' && Boolean(accountRoll))}
                         placeholder={field.placeholder}
                         maxLength={field.validation?.maxLength}
                         className={`w-full p-3 rounded-xl bg-white/[0.06] border text-white focus:outline-none focus:border-[var(--primary-accent)] resize-none ${
@@ -875,7 +878,7 @@ export const RegistrationFormPage: React.FC<RegistrationFormPageProps> = ({
                           setFormValues({ ...formValues, [field.id]: value });
                         }}
                         inputMode={field.id === 'f-phone' ? 'tel' : field.id === 'f-roll' ? 'numeric' : undefined}
-                        readOnly={(!isGuest && (field.id === 'f-name' || field.id === 'f-email')) || (isStudent && field.id === 'f-roll')}
+                        readOnly={(!isGuest && (field.id === 'f-name' || field.id === 'f-email')) || (isStudent && field.id === 'f-roll' && Boolean(accountRoll))}
                         placeholder={field.placeholder}
                         maxLength={field.validation?.maxLength}
                         className={`w-full h-10 px-3 rounded-xl bg-white/[0.06] border text-white focus:outline-none ${
@@ -903,7 +906,7 @@ export const RegistrationFormPage: React.FC<RegistrationFormPageProps> = ({
               </button>
               <button
                 type="submit"
-                disabled={isSubmitting || rollMissing || Object.values(errors).some(Boolean)}
+                disabled={isSubmitting || Object.values(errors).some(Boolean)}
                 className="px-6 py-2.5 rounded-xl bg-[var(--primary-accent)] hover:brightness-110 text-xs font-semibold text-white shadow-lg cursor-pointer flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <span>Continue to Review</span>

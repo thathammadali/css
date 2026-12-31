@@ -13,7 +13,8 @@ import {
   Video,
   ExternalLink,
 } from 'lucide-react';
-import { SessionItem, DashboardRole, SessionStatus } from '../../types';
+import { SessionItem, DashboardRole } from '../../types';
+import { getSessionCapacity, getRegistrationClosedMessage } from '../../utils/capacityHelper';
 
 interface SessionsListPageProps {
   sessions: SessionItem[];
@@ -29,6 +30,8 @@ import { EmptyState } from '../EmptyState';
 import { SkeletonState } from '../SkeletonState';
 import MeetingLinks from '../MeetingLinks';
 
+type SessionFilterKey = 'all' | 'open' | 'full' | 'closed' | 'live' | 'concluded';
+
 export const SessionsListPage: React.FC<SessionsListPageProps> = ({
   sessions,
   currentRole,
@@ -39,7 +42,7 @@ export const SessionsListPage: React.FC<SessionsListPageProps> = ({
   isLoading = false,
 }) => {
   const [filterQuery, setFilterQuery] = useState('');
-  const [selectedStatus, setSelectedStatus] = useState<'all' | SessionStatus>('all');
+  const [selectedStatus, setSelectedStatus] = useState<SessionFilterKey>('all');
 
   const canCreateSession = currentRole === 'super_admin' || currentRole === 'admin';
 
@@ -50,32 +53,53 @@ export const SessionsListPage: React.FC<SessionsListPageProps> = ({
       s.society.toLowerCase().includes(filterQuery.toLowerCase()) ||
       (s.wing && s.wing.toLowerCase().includes(filterQuery.toLowerCase()));
 
-    const matchesStatus = selectedStatus === 'all' || s.status === selectedStatus;
+    const cap = getSessionCapacity(s);
+    const matchesStatus =
+      selectedStatus === 'all' ||
+      (selectedStatus === 'live' && s.backendStatus === 'live') ||
+      (selectedStatus === 'concluded' && s.backendStatus === 'concluded') ||
+      (selectedStatus === 'full' && cap.isCapacityFull) ||
+      (selectedStatus === 'closed' && !cap.registrationOpen && !cap.isCapacityFull) ||
+      (selectedStatus === 'open' && cap.registrationOpen && !cap.isCapacityFull && s.backendStatus !== 'concluded');
 
     return matchesSearch && matchesStatus;
   });
 
-  const getBadgeStyle = (status: SessionStatus) => {
-    switch (status) {
-      case 'open':
-        return {
-          label: 'Open',
-          classes: 'bg-[var(--accent-15)] text-[var(--primary-accent)] border border-[var(--accent-30)]',
-          dot: 'bg-[var(--primary-accent)]',
-        };
-      case 'closing_soon':
-        return {
-          label: 'Closing soon',
-          classes: 'bg-[var(--accent-15)] text-[var(--primary-accent)] border border-[var(--accent-30)]',
-          dot: 'bg-[var(--primary-accent)] animate-pulse',
-        };
-      case 'closed':
-        return {
-          label: 'Closed',
-          classes: 'bg-[var(--accent-15)] text-[var(--primary-accent)] border border-[var(--accent-30)] opacity-75',
-          dot: 'bg-[var(--primary-accent)] opacity-60',
-        };
+  const getBadgeStyle = (session: SessionItem) => {
+    const cap = getSessionCapacity(session);
+    if (session.backendStatus === 'live') {
+      return {
+        label: 'Live',
+        classes: 'bg-rose-600 text-white border border-rose-400 font-semibold shadow-sm shadow-rose-900/40',
+        dot: 'bg-white animate-pulse',
+      };
     }
+    if (session.backendStatus === 'concluded') {
+      return {
+        label: 'Concluded',
+        classes: 'bg-white/10 text-white/70 border border-white/20 opacity-80',
+        dot: 'bg-white/50',
+      };
+    }
+    if (cap.isCapacityFull) {
+      return {
+        label: 'Full',
+        classes: 'bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold',
+        dot: 'bg-amber-400',
+      };
+    }
+    if (!cap.registrationOpen) {
+      return {
+        label: 'Closed',
+        classes: 'bg-white/10 text-white/75 border border-white/20 opacity-85',
+        dot: 'bg-white/50',
+      };
+    }
+    return {
+      label: 'Open',
+      classes: 'bg-[var(--accent-15)] text-[var(--primary-accent)] border border-[var(--accent-30)]',
+      dot: 'bg-[var(--primary-accent)]',
+    };
   };
 
   return (
@@ -148,7 +172,7 @@ export const SessionsListPage: React.FC<SessionsListPageProps> = ({
 
         {/* Status filter pills */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-          {(['all', 'open', 'closing_soon', 'closed'] as const).map((statusKey) => (
+          {(['all', 'open', 'live', 'full', 'closed', 'concluded'] as const).map((statusKey) => (
             <button
               key={statusKey}
               type="button"
@@ -159,7 +183,7 @@ export const SessionsListPage: React.FC<SessionsListPageProps> = ({
                   : 'text-[var(--text-secondary)] hover:text-white hover:bg-white/[0.08]'
               }`}
             >
-              {statusKey === 'closing_soon' ? 'Closing soon' : statusKey}
+              {statusKey}
             </button>
           ))}
         </div>
@@ -177,7 +201,8 @@ export const SessionsListPage: React.FC<SessionsListPageProps> = ({
           className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4 sm:gap-5"
         >
           {filteredSessions.map((session) => {
-            const badge = getBadgeStyle(session.status);
+            const cap = getSessionCapacity(session);
+            const badge = getBadgeStyle(session);
             return (
               <div
                 key={session.id}
@@ -248,11 +273,13 @@ export const SessionsListPage: React.FC<SessionsListPageProps> = ({
                 {/* Card Footer: Capacity & Click-to-open */}
                 <div className="mt-4 pt-3 border-t border-white/[0.10] flex items-center justify-between gap-2 text-[12px] font-inter">
                   <div className="flex items-center gap-1.5 text-[var(--text-sec-80)] truncate min-w-0">
-                    <Users className="w-3.5 h-3.5 text-[var(--primary-accent)] shrink-0" />
-                    <span className="truncate">
-                      {session.capacityNumber !== null && session.capacityNumber !== undefined
-                        ? `${session.registered_count ?? 0} / ${session.capacityNumber} seats`
-                        : `${session.registered_count ?? 0} registered`}
+                    <Users className={`w-3.5 h-3.5 shrink-0 ${cap.isCapacityFull ? 'text-amber-400' : 'text-[var(--primary-accent)]'}`} />
+                    <span className={`truncate ${cap.isCapacityFull ? 'text-amber-300 font-medium' : ''}`}>
+                      {cap.isCapacityFull
+                        ? `Full · ${cap.capacityLabel}`
+                        : !cap.registrationOpen && cap.closedReason
+                        ? `${cap.capacityLabel} · ${getRegistrationClosedMessage(cap.closedReason)}`
+                        : cap.capacityLabel}
                     </span>
                   </div>
 

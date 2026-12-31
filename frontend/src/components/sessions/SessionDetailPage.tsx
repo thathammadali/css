@@ -20,6 +20,7 @@ import {
   ExternalLink,
   Download,
   Trash2,
+  XCircle,
 } from 'lucide-react';
 import {
   SessionItem,
@@ -204,8 +205,8 @@ export const SessionDetailPage: React.FC<SessionDetailPageProps> = ({
     if (session.backendStatus === 'live') {
       return {
         label: 'Live',
-        classes: 'bg-rose-500/25 text-rose-300 border border-rose-500/40 shadow-lg shadow-rose-950/40',
-        dot: 'bg-rose-500 animate-ping',
+        classes: 'bg-rose-600 text-white border border-rose-400 font-semibold shadow-md shadow-rose-900/40',
+        dot: 'bg-white animate-pulse',
       };
     }
     if (session.backendStatus === 'concluded') {
@@ -582,7 +583,7 @@ export const SessionDetailPage: React.FC<SessionDetailPageProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-end">
-            {!isActiveRegistration ? (
+            {isSuperAdminOrAdmin ? null : !isActiveRegistration ? (
               capacityInfo.registrationOpen ? (
                 <button
                   type="button"
@@ -728,51 +729,53 @@ export const SessionDetailPage: React.FC<SessionDetailPageProps> = ({
         {/* Tab Content */}
         {activeTab === 'details' && (
           <div className="glass-panel p-6 rounded-2xl space-y-4">
-            {registered && (
+            {registered && !isSuperAdminOrAdmin && (
               <div className="p-4 rounded-xl bg-[var(--accent-10)] border border-[var(--accent-25)] space-y-2.5">
                 <div className="flex items-center gap-2 text-white font-medium text-xs sm:text-sm">
                   <Award className="w-4 h-4 text-[var(--primary-accent)]" />
-                  <span>SEMS Certificate Eligibility Requirements for this Session</span>
+                  <span>Certificate Eligibility Requirements</span>
                 </div>
                 <p className="text-xs text-[var(--text-sec-80)]">
-                  To qualify for an official signed certificate, complete all 4 requirements:
+                  Certificates are issued by an admin when both requirements are met:
                 </p>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-                  <div className="p-2 rounded-lg bg-emerald-950/40 border border-emerald-500/40 text-emerald-200 flex items-center gap-1.5">
-                    <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span>1. Registration Confirmed</span>
-                  </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
                   <div
                     className={`p-2 rounded-lg border flex items-center gap-1.5 ${
-                      feeStatus.approved
+                      isConfirmedMember
                         ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-200'
-                        : feeStatus.tone === 'danger'
+                        : isPaymentRejected || isCancelled
                         ? 'bg-rose-950/40 border-rose-500/40 text-rose-200'
                         : 'bg-amber-950/40 border-amber-500/40 text-amber-200'
                     }`}
                   >
-                    {feeStatus.approved ? (
+                    {isConfirmedMember ? (
                       <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    ) : isPaymentRejected || isCancelled ? (
+                      <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
                     ) : (
-                      <Clock className="w-3.5 h-3.5 shrink-0" />
+                      <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                     )}
-                    <span>2. Fee: {feeStatus.label}</span>
+                    <span>
+                      {isConfirmedMember
+                        ? '1. Registration Confirmed'
+                        : isCancelled
+                        ? '1. Registration Cancelled'
+                        : isPaymentRejected
+                        ? '1. Payment Rejected (Not Confirmed)'
+                        : '1. Registration Pending Confirmation'}
+                    </span>
                   </div>
                   {effectiveRegistrant?.attended ? (
                     <div className="p-2 rounded-lg bg-emerald-950/40 border border-emerald-500/40 text-emerald-200 flex items-center gap-1.5">
                       <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                      <span>3. Attendance Logged</span>
+                      <span>2. Attendance Marked</span>
                     </div>
                   ) : (
                     <div className="p-2 rounded-lg bg-amber-950/40 border border-amber-500/40 text-amber-200 flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                      <span>3. Attendance Logged</span>
+                      <span>2. Attendance Pending</span>
                     </div>
                   )}
-                  <div className="p-2 rounded-lg bg-cyan-950/40 border border-cyan-500/40 text-cyan-200 flex items-center gap-1.5">
-                    <CheckSquare className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                    <span>4. Task On Time</span>
-                  </div>
                 </div>
               </div>
             )}
@@ -993,7 +996,14 @@ export const SessionDetailPage: React.FC<SessionDetailPageProps> = ({
                 </div>
               ) : (
                 sessionRegistrants.map((reg) => {
-                  const elig = { eligible: Boolean(reg.attended), checks: { registrationConfirmed: reg.backendStatus === 'CONFIRMED', paymentApproved: reg.backendStatus === 'CONFIRMED', assignmentCompleted: true } };
+                  const elig = {
+                    eligible: reg.backendStatus === 'CONFIRMED' && Boolean(reg.attended),
+                    checks: {
+                      registrationConfirmed: reg.backendStatus === 'CONFIRMED',
+                      paymentApproved: reg.backendStatus === 'CONFIRMED',
+                      assignmentCompleted: true,
+                    },
+                  };
                   const att = reg.attended ? { verificationStatus: 'verified', thresholdMet: true, durationMinutes: 0, verifiedBy: 'Admin' } : null;
 
                   return (
@@ -1118,7 +1128,14 @@ export const SessionDetailPage: React.FC<SessionDetailPageProps> = ({
                     </tr>
                   ) : (
                     sessionRegistrants.map((reg) => {
-                      const elig = { eligible: Boolean(reg.attended), checks: { registrationConfirmed: reg.backendStatus === 'CONFIRMED', paymentApproved: reg.backendStatus === 'CONFIRMED', assignmentCompleted: true } };
+                      const elig = {
+                        eligible: reg.backendStatus === 'CONFIRMED' && Boolean(reg.attended),
+                        checks: {
+                          registrationConfirmed: reg.backendStatus === 'CONFIRMED',
+                          paymentApproved: reg.backendStatus === 'CONFIRMED',
+                          assignmentCompleted: true,
+                        },
+                      };
                       const att = reg.attended ? { verificationStatus: 'verified', thresholdMet: true, durationMinutes: 0, verifiedBy: 'Admin' } : null;
 
                       return (

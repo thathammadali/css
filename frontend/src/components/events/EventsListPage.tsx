@@ -360,12 +360,12 @@ export const EventsListPage: React.FC<EventsListPageProps> = ({
                     </div>
                   </div>
 
-                  <div className="pt-1 flex items-center justify-between text-xs text-[var(--text-sec-70)]">
-                    <span>
+                  <div className="pt-1 flex items-center justify-between gap-3 text-xs text-[var(--text-sec-70)]">
+                    <span className="min-w-0 truncate">
                       Deadline:{' '}
                       {formatDeadline(evt.registrationDeadline)}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[var(--primary-accent)] font-medium group-hover:translate-x-1 transition-transform">
+                    <span className="inline-flex items-center gap-1 text-[var(--primary-accent)] font-medium group-hover:translate-x-1 transition-transform shrink-0 whitespace-nowrap">
                       View Sessions <ArrowRight className="w-3.5 h-3.5" />
                     </span>
                   </div>

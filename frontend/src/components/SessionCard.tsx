@@ -16,8 +16,8 @@ export const SessionCard: React.FC<SessionCardProps> = ({ session, onClick }) =>
     if (session.backendStatus === 'live') {
       return {
         label: 'Live',
-        classes: 'bg-rose-500/25 text-rose-300 border border-rose-500/40 animate-pulse font-bold',
-        dot: 'bg-rose-500 animate-ping',
+        classes: 'bg-rose-600 text-white border border-rose-400 font-semibold shadow-sm shadow-rose-900/40',
+        dot: 'bg-white animate-pulse',
       };
     }
     if (session.backendStatus === 'concluded') {
