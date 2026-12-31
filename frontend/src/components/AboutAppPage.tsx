@@ -1,4 +1,5 @@
 import React from 'react';
+import Image from 'next/image';
 import {
   Calendar,
   CreditCard,
@@ -15,6 +16,29 @@ import {
   Layers,
 } from 'lucide-react';
 import { SemsLogo } from './SemsLogo';
+
+const BrandLogos: React.FC<{ sizeClass?: string }> = ({ sizeClass = 'h-10 w-auto' }) => (
+  <div className="flex items-center gap-2 shrink-0">
+    <div className="bg-white rounded-xl p-1.5 flex items-center justify-center shrink-0">
+      <Image
+        src="/brand/cs-society-logo.png"
+        alt="Computer Science Society logo"
+        width={40}
+        height={40}
+        className={`${sizeClass} object-contain`}
+      />
+    </div>
+    <div className="bg-white rounded-xl p-1.5 flex items-center justify-center shrink-0">
+      <Image
+        src="/brand/umt-logo.png"
+        alt="UMT logo"
+        width={40}
+        height={40}
+        className={`${sizeClass} object-contain`}
+      />
+    </div>
+  </div>
+);
 
 interface AboutAppPageProps {
   isLoggedIn?: boolean;
@@ -39,8 +63,11 @@ export const AboutAppPage: React.FC<AboutAppPageProps> = ({
       className="w-full min-h-screen px-4 sm:px-6 lg:px-8 py-8 max-w-7xl xl:max-w-[1500px] mx-auto flex flex-col justify-between transition-colors duration-300"
     >
       {/* Top Header Navigation */}
-      <header className="w-full flex items-center justify-between pb-6 border-b border-white/[0.12] mb-8">
-        <SemsLogo />
+      <header className="w-full flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-white/[0.12] mb-8">
+        <div className="flex items-center gap-3 min-w-0">
+          <SemsLogo />
+          <BrandLogos sizeClass="h-10 w-auto" />
+        </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
           {isLoggedIn ? (
@@ -489,7 +516,10 @@ export const AboutAppPage: React.FC<AboutAppPageProps> = ({
 
       {/* Footer */}
       <footer className="mt-16 pt-6 border-t border-white/[0.12] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-inter text-[var(--text-secondary)]">
-        <p>© Session Management System. All rights reserved.</p>
+        <div className="flex items-center gap-3">
+          <BrandLogos sizeClass="h-8 w-auto" />
+          <p>© Session Management System. All rights reserved.</p>
+        </div>
 
         <div className="flex items-center gap-4">
           {isLoggedIn ? (
