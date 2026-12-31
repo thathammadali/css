@@ -18,27 +18,23 @@ import {
 import { SemsLogo } from './SemsLogo';
 
 const BrandLogos: React.FC<{ sizeClass?: string }> = ({ sizeClass = 'h-10 w-auto' }) => (
-  <div className="flex items-center gap-2 shrink-0">
-    <div className="bg-white rounded-xl p-1.5 flex items-center justify-center shrink-0">
-      <Image
-        src="/brand/cs-society-logo.png"
-        alt="Computer Science Society logo"
-        width={120}
-        height={120}
-        unoptimized
-        className={`${sizeClass} object-contain`}
-      />
-    </div>
-    <div className="bg-white rounded-xl p-1.5 flex items-center justify-center shrink-0">
-      <Image
-        src="/brand/umt-logo.png"
-        alt="UMT logo"
-        width={120}
-        height={120}
-        unoptimized
-        className={`${sizeClass} object-contain`}
-      />
-    </div>
+  <div className="flex items-center gap-2.5 shrink-0">
+    <Image
+      src="/brand/cs-society-logo.png"
+      alt="Computer Science Society logo"
+      width={120}
+      height={120}
+      unoptimized
+      className={`${sizeClass} object-contain shrink-0`}
+    />
+    <Image
+      src="/brand/umt-logo.png"
+      alt="UMT logo"
+      width={120}
+      height={120}
+      unoptimized
+      className={`${sizeClass} object-contain shrink-0`}
+    />
   </div>
 );
 
